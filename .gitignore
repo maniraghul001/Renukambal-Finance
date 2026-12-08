@@ -2,6 +2,8 @@
 node_modules/
 dist/
 .vite/
+.vercel/
+*.apk
 
 # Logs
 npm-debug.log*
@@ -20,3 +22,5 @@ pnpm-debug.log*
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+
+.vercel
