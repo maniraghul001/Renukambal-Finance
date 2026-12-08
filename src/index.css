@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-tamil: 'Noto Sans Tamil', 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  html,
+  body {
+    font-family: var(--font-tamil);
+    background-color: #faf7f2;
+    color: #1f1718;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Tactile ledger scrollbar */
+.ledger-scroll::-webkit-scrollbar {
+  height: 10px;
+  width: 8px;
+}
+
+.ledger-scroll::-webkit-scrollbar-track {
+  background: #f3ece0;
+  border-radius: 9999px;
+}
+
+.ledger-scroll::-webkit-scrollbar-thumb {
+  background: #d5c5b3;
+  border-radius: 9999px;
+  border: 2px solid #f3ece0;
+}
+
+.ledger-scroll::-webkit-scrollbar-thumb:hover {
+  background: #b59f88;
+}
+
+/* Subtle archival register ruling */
+.register-header-bg {
+  background: linear-gradient(180deg, #f7f1e7 0%, #efe5d5 100%);
+}
+
+/* Smooth slide-over drawer & toast micro-interactions */
+@keyframes drawerSlideRight {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawerSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-drawer-right {
+  animation: drawerSlideRight 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-drawer-up {
+  animation: drawerSlideUp 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-toast-in {
+  animation: toastPopIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Print-friendly traditional ledger layout */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-ledger-wrapper {
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: 1px solid #334155 !important;
+  }
+
+  .print-ledger-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+  }
+
+  .print-ledger-table th,
+  .print-ledger-table td {
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    border: 1px solid #94a3b8 !important;
+    padding: 3px 4px !important;
+    font-size: 9px !important;
+  }
+}
