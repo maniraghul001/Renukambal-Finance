@@ -9,7 +9,12 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>
 );
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+const isNativeCapacitor = Boolean(
+  (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } })
+    .Capacitor?.isNativePlatform?.()
+);
+
+if ('serviceWorker' in navigator && import.meta.env.PROD && !isNativeCapacitor) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       // Ignore registration failures in restricted environments
