@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Edit2, MapPin, Phone, Plus, Trash2 } f
 import { Fragment } from 'react';
 import {
   CollectionCycle,
+  CollectionType,
   CycleLedgerEntry,
   EntrySummary,
   LoanRecord,
@@ -14,6 +15,7 @@ import {
   formatINR,
   formatNumberIN,
   formatShortIndianDate,
+  getSlotCount,
   SortDirection,
   SortKey,
 } from '../utils/calculations';
@@ -29,6 +31,7 @@ export interface LedgerRowData {
 interface LedgerTableDesktopProps {
   rows: LedgerRowData[];
   cycle: CollectionCycle;
+  collectionType: CollectionType;
   selectedLoanId?: string | null;
   sortKey: SortKey;
   sortDirection: SortDirection;
@@ -83,6 +86,7 @@ function SortHeaderButton({
 export function LedgerTableDesktop({
   rows,
   cycle,
+  collectionType,
   selectedLoanId,
   sortKey,
   sortDirection,
@@ -93,7 +97,8 @@ export function LedgerTableDesktop({
   onEditLoan,
   onDeleteLoan,
 }: LedgerTableDesktopProps) {
-  const totals = calculateAggregateTotals(rows);
+  const slotCount = getSlotCount(collectionType);
+  const totals = calculateAggregateTotals(rows, slotCount);
 
   const groupedSections: Array<{ area: string; items: LedgerRowData[] }> = (() => {
     if (!groupByArea) {
@@ -207,8 +212,8 @@ export function LedgerTableDesktop({
           {formatINR(loan.initialBalance)}
         </td>
 
-        {/* 15 Collection Slots */}
-        {entry.slots.map((slot) => {
+        {/* 12 or 15 Collection Slots */}
+        {entry.slots.slice(0, slotCount).map((slot) => {
           const hasAmount = slot.amount !== null && slot.amount > 0;
           const isMissed = slot.status === 'missed';
           const isPartial = slot.status === 'partial';
@@ -274,7 +279,7 @@ export function LedgerTableDesktop({
         <td className="border-r border-[#E8DFD5] bg-[#FFF9EB]/70 px-2.5 py-2.5 text-right align-top font-bold text-[#7D580C] tabular-nums">
           {formatINR(summary.totalCollected)}
           <div className="mt-0.5 text-[10px] font-medium text-[#655859]">
-            {summary.paidSlotCount}/15 தவணை
+            {summary.paidSlotCount}/{slotCount} தவணை
           </div>
         </td>
 
@@ -312,18 +317,29 @@ export function LedgerTableDesktop({
       <div className="register-header-bg flex flex-wrap items-center justify-between gap-2 border-b border-[#E8DFD5] px-4 py-2.5 text-xs">
         <div className="flex items-center gap-2 font-bold text-[#5B1424]">
           <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#5B1424]" />
-          <span>இடது பக்கம்: கடன் &amp; வாடிக்கையாளர் பதிவேடு</span>
+          <span>
+            {collectionType === 'monthly'
+              ? 'இடது பக்கம்: மாதாந்திர கடன் & வாடிக்கையாளர் பதிவேடு'
+              : 'இடது பக்கம்: கடன் & வாடிக்கையாளர் பதிவேடு'}
+          </span>
         </div>
         <div className="flex flex-wrap items-center gap-3 font-bold text-[#1F1718]">
-          <span className="rounded-md border border-[#E8DFD5] bg-white/95 px-2.5 py-0.5">
-            கிழமை: <span className="text-[#5B1424]">{cycle.kizhamai}</span>
-          </span>
+          {collectionType === 'weekly' && (
+            <span className="rounded-md border border-[#E8DFD5] bg-white/95 px-2.5 py-0.5">
+              கிழமை: <span className="text-[#5B1424]">{cycle.kizhamai}</span>
+            </span>
+          )}
           <span className="rounded-md border border-[#E8DFD5] bg-white/95 px-2.5 py-0.5">
             மாதம்: <span className="text-[#5B1424]">{cycle.maatham}</span>
           </span>
           <span className="rounded-md border border-[#E8DFD5] bg-white/95 px-2.5 py-0.5 tabular-nums">
             வருடம்: <span className="text-[#5B1424]">{cycle.varudam}</span>
           </span>
+          {collectionType === 'monthly' && (
+            <span className="rounded-md border border-[#E5C77D] bg-[#FFF9EB] px-2.5 py-0.5 text-[#5B1424]">
+              வசூல் முறை: மாதாந்திரம்
+            </span>
+          )}
           <span className="hidden text-[#655859] lg:inline">
             • பெயரைத் தட்டி விவரம் &amp; கட்டத்தைத் தட்டி வரவு பதியவும்
           </span>
@@ -331,7 +347,11 @@ export function LedgerTableDesktop({
       </div>
 
       <div className="ledger-scroll max-h-[72vh] overflow-auto">
-        <table className="print-ledger-table w-full min-w-[1620px] border-collapse text-left text-xs">
+        <table
+          className={`print-ledger-table w-full ${
+            collectionType === 'monthly' ? 'min-w-[1440px]' : 'min-w-[1620px]'
+          } border-collapse text-left text-xs`}
+        >
           <thead className="sticky top-0 z-25">
             <tr className="border-b-2 border-[#D8CBBF] bg-[#F7F1E7] text-[11px] font-bold text-[#1F1718] shadow-2xs">
               {/* Left Sticky Register Columns */}
@@ -386,8 +406,8 @@ export function LedgerTableDesktop({
                 />
               </th>
 
-              {/* 15 Installment Slots */}
-              {Array.from({ length: 15 }, (_, idx) => (
+              {/* 12 or 15 Installment Slots */}
+              {Array.from({ length: slotCount }, (_, idx) => (
                 <th
                   key={idx + 1}
                   className="w-[62px] min-w-[62px] border-r border-[#E8DFD5] bg-[#FAF7F2] px-1 py-2.5 text-center font-extrabold text-[#5B1424] tabular-nums"
@@ -451,7 +471,7 @@ export function LedgerTableDesktop({
                           </span>
                         </div>
                       </td>
-                      <td colSpan={19} className="px-3 py-2 text-[11px] text-[#655859]">
+                      <td colSpan={slotCount + 4} className="px-3 py-2 text-[11px] text-[#655859]">
                         ஊர் கூட்டுத்தொகை
                       </td>
                       <td className="border-l-2 border-[#E5C77D] border-r border-[#E8DFD5] px-2.5 py-2 text-right text-[#1F1718] tabular-nums">

@@ -1,10 +1,11 @@
 import { ArrowRightCircle, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import { CollectionCycle } from '../types/ledger';
+import { CollectionCycle, CollectionType } from '../types/ledger';
 import { TAMIL_DAYS, TAMIL_MONTHS } from '../utils/calculations';
 
 interface CycleHeaderBarProps {
   cycles: CollectionCycle[];
   activeCycle: CollectionCycle;
+  collectionType: CollectionType;
   onSelectCycle: (cycleId: string) => void;
   onUpdateCycleMeta: (
     cycleId: string,
@@ -16,6 +17,7 @@ interface CycleHeaderBarProps {
 export function CycleHeaderBar({
   cycles,
   activeCycle,
+  collectionType,
   onSelectCycle,
   onUpdateCycleMeta,
   onOpenCarryForward,
@@ -60,7 +62,9 @@ export function CycleHeaderBar({
             >
               {sortedCycles.map((cycle) => (
                 <option key={cycle.id} value={cycle.id}>
-                  {cycle.kizhamai} — {cycle.maatham} {cycle.varudam}
+                  {collectionType === 'monthly'
+                    ? `${cycle.maatham} ${cycle.varudam}`
+                    : `${cycle.kizhamai} — ${cycle.maatham} ${cycle.varudam}`}
                 </option>
               ))}
             </select>
@@ -77,25 +81,32 @@ export function CycleHeaderBar({
 
           {/* Direct editable கிழமை / மாதம் / வருடம் register stamps */}
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 rounded-lg border border-[#E8DFD5] bg-[#FAF7F2] px-2.5 py-1.5 text-xs">
-              <span className="font-semibold text-[#655859]">கிழமை:</span>
-              <select
-                value={activeCycle.kizhamai}
-                onChange={(e) =>
-                  onUpdateCycleMeta(activeCycle.id, { kizhamai: e.target.value })
-                }
-                className="bg-transparent font-bold text-[#1F1718] focus:outline-none"
-              >
-                {TAMIL_DAYS.map((day) => (
-                  <option key={day} value={day}>
-                    {day}
-                  </option>
-                ))}
-                {!TAMIL_DAYS.includes(activeCycle.kizhamai as (typeof TAMIL_DAYS)[number]) && (
-                  <option value={activeCycle.kizhamai}>{activeCycle.kizhamai}</option>
-                )}
-              </select>
-            </label>
+            {collectionType === 'weekly' ? (
+              <label className="flex items-center gap-1.5 rounded-lg border border-[#E8DFD5] bg-[#FAF7F2] px-2.5 py-1.5 text-xs">
+                <span className="font-semibold text-[#655859]">கிழமை:</span>
+                <select
+                  value={activeCycle.kizhamai}
+                  onChange={(e) =>
+                    onUpdateCycleMeta(activeCycle.id, { kizhamai: e.target.value })
+                  }
+                  className="bg-transparent font-bold text-[#1F1718] focus:outline-none"
+                >
+                  {TAMIL_DAYS.map((day) => (
+                    <option key={day} value={day}>
+                      {day}
+                    </option>
+                  ))}
+                  {!TAMIL_DAYS.includes(activeCycle.kizhamai as (typeof TAMIL_DAYS)[number]) && (
+                    <option value={activeCycle.kizhamai}>{activeCycle.kizhamai}</option>
+                  )}
+                </select>
+              </label>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5C77D] bg-[#FFF9EB] px-2.5 py-1.5 text-xs">
+                <span className="font-semibold text-[#655859]">வசூல் முறை:</span>
+                <span className="font-bold text-[#5B1424]">மாதாந்திரம்</span>
+              </span>
+            )}
 
             <label className="flex items-center gap-1.5 rounded-lg border border-[#E8DFD5] bg-[#FAF7F2] px-2.5 py-1.5 text-xs">
               <span className="font-semibold text-[#655859]">மாதம்:</span>

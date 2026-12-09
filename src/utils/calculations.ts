@@ -1,6 +1,7 @@
 import {
   CollectionCycle,
   CollectionSlot,
+  CollectionType,
   CycleLedgerEntry,
   EntrySummary,
   LedgerDatabase,
@@ -9,9 +10,18 @@ import {
 } from '../types/ledger';
 
 export const BRAND_NAME_TAMIL = 'ரேணுகாம்பாள் பைனான்ஸ்';
-export const BRAND_SUBTITLE_TAMIL = 'பாரம்பரிய 15-கட்டக் கடன் & வசூல் பதிவேடு';
+export const BRAND_SUBTITLE_TAMIL = 'பாரம்பரிய கடன் & வசூல் பதிவேடு';
 
 export const SLOT_COUNT = 15;
+export const MONTHLY_SLOT_COUNT = 12;
+
+export function getSlotCount(collectionType: CollectionType = 'weekly'): number {
+  return collectionType === 'monthly' ? MONTHLY_SLOT_COUNT : SLOT_COUNT;
+}
+
+export function getCollectionTypeLabel(collectionType: CollectionType): string {
+  return collectionType === 'monthly' ? 'மாதாந்திர வசூல்' : 'வாராந்திர வசூல்';
+}
 
 export const TAMIL_DAYS = [
   'ஞாயிறு',
@@ -85,19 +95,22 @@ export const STATUS_META: Record<
   },
 };
 
-export function createEmptySlots(): CollectionSlot[] {
-  return Array.from({ length: SLOT_COUNT }, (_, idx) => ({
+export function createEmptySlots(slotCount: number = SLOT_COUNT): CollectionSlot[] {
+  return Array.from({ length: slotCount }, (_, idx) => ({
     slotNumber: idx + 1,
     amount: null,
     status: 'pending',
   }));
 }
 
-export function normalizeSlots(slots?: CollectionSlot[]): CollectionSlot[] {
+export function normalizeSlots(
+  slots?: CollectionSlot[],
+  slotCount: number = SLOT_COUNT
+): CollectionSlot[] {
   const byNumber = new Map<number, CollectionSlot>();
   if (slots) {
     for (const slot of slots) {
-      if (slot.slotNumber >= 1 && slot.slotNumber <= SLOT_COUNT) {
+      if (slot.slotNumber >= 1 && slot.slotNumber <= slotCount) {
         byNumber.set(slot.slotNumber, {
           slotNumber: slot.slotNumber,
           amount:
@@ -111,7 +124,7 @@ export function normalizeSlots(slots?: CollectionSlot[]): CollectionSlot[] {
       }
     }
   }
-  return Array.from({ length: SLOT_COUNT }, (_, idx) => {
+  return Array.from({ length: slotCount }, (_, idx) => {
     const slotNumber = idx + 1;
     return (
       byNumber.get(slotNumber) ?? {
@@ -127,7 +140,7 @@ export function createDefaultEntry(loan: LoanRecord): CycleLedgerEntry {
   return {
     loanId: loan.id,
     openingBalance: Math.max(0, loan.initialBalance),
-    slots: createEmptySlots(),
+    slots: createEmptySlots(getSlotCount(loan.collectionType)),
   };
 }
 
@@ -222,7 +235,7 @@ export function carryForwardCycle(
     nextEntries[loan.id] = {
       loanId: loan.id,
       openingBalance: summary.remainingBalance,
-      slots: createEmptySlots(),
+      slots: createEmptySlots(getSlotCount(loan.collectionType)),
     };
   }
 
@@ -263,9 +276,10 @@ export function calculateAggregateTotals(
     entry: CycleLedgerEntry;
     summary: EntrySummary;
     status: LoanStatusKey;
-  }>
+  }>,
+  slotCount: number = SLOT_COUNT
 ): AggregateTotals {
-  const slotTotals = Array.from({ length: SLOT_COUNT }, () => 0);
+  const slotTotals = Array.from({ length: slotCount }, () => 0);
   let totalPrincipal = 0;
   let totalInitialBalance = 0;
   let totalOpening = 0;
@@ -288,7 +302,7 @@ export function calculateAggregateTotals(
     totalRemaining += r.summary.remainingBalance;
     totalOverpaid += r.summary.overpaidAmount;
 
-    for (let i = 0; i < SLOT_COUNT; i++) {
+    for (let i = 0; i < slotCount; i++) {
       const amt = r.entry.slots[i]?.amount;
       if (typeof amt === 'number' && Number.isFinite(amt) && amt > 0) {
         slotTotals[i] += amt;

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Save, X } from 'lucide-react';
-import { LoanRecord } from '../types/ledger';
+import { CollectionType, LoanRecord } from '../types/ledger';
+import { getCollectionTypeLabel, getSlotCount } from '../utils/calculations';
 
 interface LoanFormModalProps {
   existingLoan?: LoanRecord;
+  collectionType: CollectionType;
   currentCycleOpeningBalance?: number;
   suggestedLoanNumber: string;
   onSave: (
@@ -13,19 +15,29 @@ interface LoanFormModalProps {
   onClose: () => void;
 }
 
+function addMonthsToIso(isoDate: string, monthsToAdd: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  const base = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date();
+  base.setMonth(base.getMonth() + monthsToAdd);
+  const y = base.getFullYear();
+  const m = String(base.getMonth() + 1).padStart(2, '0');
+  const d = String(base.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function LoanFormModal({
   existingLoan,
+  collectionType,
   currentCycleOpeningBalance,
   suggestedLoanNumber,
   onSave,
   onClose,
 }: LoanFormModalProps) {
+  const effectiveType: CollectionType = existingLoan?.collectionType ?? collectionType;
+  const defaultMonths = effectiveType === 'monthly' ? 12 : 4;
   const todayIso = new Date().toISOString().slice(0, 10);
-  const fourMonthsLater = (() => {
-    const d = new Date();
-    d.setMonth(d.getMonth() + 4);
-    return d.toISOString().slice(0, 10);
-  })();
 
   const [loanNumber, setLoanNumber] = useState(
     existingLoan?.loanNumber ?? suggestedLoanNumber
@@ -35,7 +47,10 @@ export function LoanFormModal({
   const [phone, setPhone] = useState(existingLoan?.phone ?? '');
   const [occupation, setOccupation] = useState(existingLoan?.occupation ?? '');
   const [startDate, setStartDate] = useState(existingLoan?.startDate ?? todayIso);
-  const [endDate, setEndDate] = useState(existingLoan?.endDate ?? fourMonthsLater);
+  const [endDate, setEndDate] = useState(
+    existingLoan?.endDate ?? addMonthsToIso(todayIso, defaultMonths)
+  );
+  const [endDateManuallyEdited, setEndDateManuallyEdited] = useState(Boolean(existingLoan));
   const [principalAmount, setPrincipalAmount] = useState(
     existingLoan ? String(existingLoan.principalAmount) : ''
   );
@@ -58,6 +73,13 @@ export function LoanFormModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
+
+  const handleStartDateChange = (val: string) => {
+    setStartDate(val);
+    if (!endDateManuallyEdited && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
+      setEndDate(addMonthsToIso(val, defaultMonths));
+    }
+  };
 
   const handlePrincipalChange = (val: string) => {
     setPrincipalAmount(val);
@@ -93,6 +115,7 @@ export function LoanFormModal({
 
     onSave(
       {
+        collectionType: effectiveType,
         loanNumber: loanNumber.trim(),
         areaStreet: areaStreet.trim(),
         borrowerName: borrowerName.trim(),
@@ -121,9 +144,14 @@ export function LoanFormModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[#E8DFD5] bg-[#F4ECE0] px-5 py-4">
-          <h2 className="text-lg font-bold text-[#1F1718]">
-            {existingLoan ? 'கடன் & வாடிக்கையாளர் விவரம் திருத்து' : 'புதிய கடன் பதிவு சேர்'}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-bold text-[#1F1718]">
+              {existingLoan ? 'கடன் & வாடிக்கையாளர் விவரம் திருத்து' : 'புதிய கடன் பதிவு சேர்'}
+            </h2>
+            <span className="rounded-full border border-[#E5C77D] bg-[#FFF9EB] px-2.5 py-0.5 text-[11px] font-bold text-[#5B1424]">
+              {getCollectionTypeLabel(effectiveType)} ({getSlotCount(effectiveType)} கட்டம்)
+            </span>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -150,7 +178,7 @@ export function LoanFormModal({
                 type="text"
                 value={loanNumber}
                 onChange={(e) => setLoanNumber(e.target.value)}
-                placeholder="KL-109"
+                placeholder={effectiveType === 'monthly' ? 'ML-105' : 'KL-109'}
                 className="w-full rounded-lg border border-[#E8DFD5] bg-white px-3 py-2 text-sm font-bold text-[#5B1424] tabular-nums focus:border-[#5B1424] focus:outline-none"
               />
             </div>
@@ -214,19 +242,22 @@ export function LoanFormModal({
               <input
                 type="date"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(e) => handleStartDateChange(e.target.value)}
                 className="w-full rounded-lg border border-[#E8DFD5] bg-white px-3 py-2 text-sm text-[#1F1718] tabular-nums focus:border-[#5B1424] focus:outline-none"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-bold text-[#1F1718]">
-                கடன் முடிவு தேதி
+                கடன் முடிவு தேதி ({effectiveType === 'monthly' ? '+12 மாதம்' : '+4 மாதம்'})
               </label>
               <input
                 type="date"
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                onChange={(e) => {
+                  setEndDateManuallyEdited(true);
+                  setEndDate(e.target.value);
+                }}
                 className="w-full rounded-lg border border-[#E8DFD5] bg-white px-3 py-2 text-sm text-[#1F1718] tabular-nums focus:border-[#5B1424] focus:outline-none"
               />
             </div>
@@ -240,7 +271,7 @@ export function LoanFormModal({
                 min="0"
                 value={principalAmount}
                 onChange={(e) => handlePrincipalChange(e.target.value)}
-                placeholder="30000"
+                placeholder={effectiveType === 'monthly' ? '100000' : '30000'}
                 className="w-full rounded-lg border border-[#E8DFD5] bg-white px-3 py-2 text-sm font-bold text-[#1F1718] tabular-nums focus:border-[#5B1424] focus:outline-none"
               />
             </div>
@@ -260,7 +291,7 @@ export function LoanFormModal({
                     setCycleOpening(e.target.value);
                   }
                 }}
-                placeholder="30000"
+                placeholder={effectiveType === 'monthly' ? '100000' : '30000'}
                 className="w-full rounded-lg border border-[#E8DFD5] bg-white px-3 py-2 text-sm font-bold text-[#1F1718] tabular-nums focus:border-[#5B1424] focus:outline-none"
               />
             </div>

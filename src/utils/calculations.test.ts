@@ -11,6 +11,7 @@ import {
   deriveLoanStatus,
   extractAreaTown,
   formatShortIndianDate,
+  getSlotCount,
   sortLedgerRows,
   syncSubsequentCycles,
 } from './calculations';
@@ -155,7 +156,7 @@ describe('15-Slot Tamil Ledger Calculations', () => {
     expect(decSummary.remainingBalance).toBe(10000);
   });
 
-  it('keeps sample database arithmetic and aggregate totals 100% consistent across cycles', () => {
+  it('keeps sample weekly and monthly database arithmetic and totals 100% consistent across cycles', () => {
     const db = createSampleDatabase();
     const refDate = new Date(2026, 11, 8);
     const novEntries = db.entriesByCycle['cycle-2026-11'];
@@ -166,33 +167,57 @@ describe('15-Slot Tamil Ledger Calculations', () => {
       const decEntry = decEntries[loan.id];
       expect(novSummary.openingBalance).toBe(loan.initialBalance);
       expect(decEntry.openingBalance).toBe(novSummary.remainingBalance);
+      expect(decEntry.slots).toHaveLength(getSlotCount(loan.collectionType));
     }
 
-    const novRows = db.loans.map((loan) => {
+    const weeklyLoans = db.loans.filter((l) => l.collectionType === 'weekly');
+    const novWeeklyRows = weeklyLoans.map((loan) => {
       const entry = novEntries[loan.id];
       const summary = calculateEntrySummary(entry);
       return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
     });
-    const novTotals = calculateAggregateTotals(novRows);
-    expect(novTotals.totalPrincipal).toBe(260000);
-    expect(novTotals.totalOpening).toBe(260000);
-    expect(novTotals.totalCollected).toBe(76000);
-    expect(novTotals.totalRemaining).toBe(184000);
+    const novWeeklyTotals = calculateAggregateTotals(novWeeklyRows, 15);
+    expect(novWeeklyTotals.totalPrincipal).toBe(260000);
+    expect(novWeeklyTotals.totalOpening).toBe(260000);
+    expect(novWeeklyTotals.totalCollected).toBe(76000);
+    expect(novWeeklyTotals.totalRemaining).toBe(184000);
 
-    const decRows = db.loans.map((loan) => {
+    const decWeeklyRows = weeklyLoans.map((loan) => {
       const entry = decEntries[loan.id];
       const summary = calculateEntrySummary(entry);
       return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
     });
-    const decTotals = calculateAggregateTotals(decRows);
-    expect(decTotals.totalOpening).toBe(184000);
-    expect(decTotals.totalCollected).toBe(56500);
-    expect(decTotals.totalRemaining).toBe(127500);
-    expect(decTotals.totalOverpaid).toBe(0);
-    expect(decTotals.counts).toEqual({
+    const decWeeklyTotals = calculateAggregateTotals(decWeeklyRows, 15);
+    expect(decWeeklyTotals.totalOpening).toBe(184000);
+    expect(decWeeklyTotals.totalCollected).toBe(56500);
+    expect(decWeeklyTotals.totalRemaining).toBe(127500);
+    expect(decWeeklyTotals.totalOverpaid).toBe(0);
+    expect(decWeeklyTotals.counts).toEqual({
       total: 8,
       active: 4,
       dueSoon: 2,
+      overdue: 1,
+      settled: 1,
+    });
+
+    // Monthly ledger (ML-101..ML-104, 12 slots)
+    const monthlyLoans = db.loans.filter((l) => l.collectionType === 'monthly');
+    expect(monthlyLoans).toHaveLength(4);
+    const decMonthlyRows = monthlyLoans.map((loan) => {
+      const entry = decEntries[loan.id];
+      const summary = calculateEntrySummary(entry);
+      return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
+    });
+    const decMonthlyTotals = calculateAggregateTotals(decMonthlyRows, 12);
+    expect(decMonthlyTotals.slotTotals).toHaveLength(12);
+    expect(decMonthlyTotals.totalPrincipal).toBe(330000);
+    expect(decMonthlyTotals.totalOpening).toBe(225000);
+    expect(decMonthlyTotals.totalCollected).toBe(70000);
+    expect(decMonthlyTotals.totalRemaining).toBe(155000);
+    expect(decMonthlyTotals.counts).toEqual({
+      total: 4,
+      active: 1,
+      dueSoon: 1,
       overdue: 1,
       settled: 1,
     });
@@ -223,35 +248,44 @@ describe('Tamil & Tanglish Search Matching', () => {
 });
 
 describe('CSV & Branded Backup Export', () => {
-  it('generates UTF-8 BOM CSV with Renukambal Finance metadata and Tamil headers', () => {
+  it('generates UTF-8 BOM CSV with Renukambal Finance metadata for weekly and monthly tabs', () => {
     const db = createSampleDatabase();
     const cycle = db.cycles.find((c) => c.id === db.activeCycleId)!;
-    const csv = generateCycleCSV(db.loans, db.entriesByCycle[cycle.id], cycle);
+    const weeklyLoans = db.loans.filter((l) => l.collectionType === 'weekly');
+    const weeklyCsv = generateCycleCSV(weeklyLoans, db.entriesByCycle[cycle.id], cycle, 'weekly');
 
-    expect(csv.startsWith('\uFEFF')).toBe(true);
-    const lines = csv.replace(/^\uFEFF/, '').split('\r\n');
+    expect(weeklyCsv.startsWith('\uFEFF')).toBe(true);
+    const lines = weeklyCsv.replace(/^\uFEFF/, '').split('\r\n');
     expect(lines[0]).toContain(BRAND_NAME_TAMIL);
-    expect(lines[1]).toContain('சுழற்சி:');
-    expect(csv).toContain('கடன் எண்');
-    expect(csv).toContain('ந.புள்ளி / நடப்பு பாக்கி');
-    expect(csv).toContain('கட்டம் 15');
-    expect(csv).toContain('முன்பாக்கி');
-    expect(csv).toContain('வரவு');
-    expect(csv).toContain('பாக்கி');
-    expect(csv).toContain('முருகன் செல்லப்பா');
+    expect(lines[1]).toContain('வாராந்திர வசூல்');
+    expect(weeklyCsv).toContain('கட்டம் 15');
+    expect(weeklyCsv).toContain('முருகன் செல்லப்பா');
+
+    const monthlyLoans = db.loans.filter((l) => l.collectionType === 'monthly');
+    const monthlyCsv = generateCycleCSV(monthlyLoans, db.entriesByCycle[cycle.id], cycle, 'monthly');
+    expect(monthlyCsv).toContain('மாதாந்திர வசூல்');
+    expect(monthlyCsv).toContain('கட்டம் 12');
+    expect(monthlyCsv).not.toContain('கட்டம் 13');
+    expect(monthlyCsv).toContain('ML-101');
+    expect(monthlyCsv).toContain('சுரேஷ் குமார்');
   });
 
-  it('includes organization key in JSON backup and round-trips through parseImportedDatabase safely', () => {
+  it('includes organization and collectionType in JSON backup and round-trips safely', () => {
     const db = createSampleDatabase();
-    const payload = buildJsonBackupPayload(db);
-    expect(payload.organization).toBe(BRAND_NAME_TAMIL);
+    const monthlyPayload = buildJsonBackupPayload(db, 'monthly');
+    expect(monthlyPayload.organization).toBe(BRAND_NAME_TAMIL);
+    expect(monthlyPayload.collectionType).toBe('monthly');
+    expect(monthlyPayload.loans).toHaveLength(4);
+    expect(monthlyPayload.loans.every((l) => l.collectionType === 'monthly')).toBe(true);
 
-    const restored = parseImportedDatabase(JSON.stringify(payload));
+    const fullPayload = buildJsonBackupPayload(db);
+    const restored = parseImportedDatabase(JSON.stringify(fullPayload));
 
     expect(restored).not.toBeNull();
     expect(restored!.loans).toHaveLength(db.loans.length);
     expect(restored!.activeCycleId).toBe(db.activeCycleId);
     expect(restored!.entriesByCycle[db.activeCycleId]['loan-101'].slots).toHaveLength(15);
+    expect(restored!.entriesByCycle[db.activeCycleId]['mloan-101'].slots).toHaveLength(12);
     expect(parseImportedDatabase('{invalid-json')).toBeNull();
   });
 
@@ -259,11 +293,13 @@ describe('CSV & Branded Backup Export', () => {
     const db = createSampleDatabase();
     const decEntries = db.entriesByCycle['cycle-2026-12'];
     const refDate = new Date(2026, 11, 8);
-    const rows = db.loans.map((loan) => {
-      const entry = decEntries[loan.id];
-      const summary = calculateEntrySummary(entry);
-      return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
-    });
+    const rows = db.loans
+      .filter((l) => l.collectionType === 'weekly')
+      .map((loan) => {
+        const entry = decEntries[loan.id];
+        const summary = calculateEntrySummary(entry);
+        return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
+      });
 
     const sortedDesc = sortLedgerRows(rows, 'remainingBalance', 'desc');
     expect(sortedDesc[0].loan.loanNumber).toBe('KL-103'); // 36,000 remaining

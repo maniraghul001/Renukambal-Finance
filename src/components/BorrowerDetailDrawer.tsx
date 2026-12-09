@@ -25,7 +25,9 @@ import {
   calculateEntrySummary,
   formatDisplayDate,
   formatINR,
+  getCollectionTypeLabel,
   getCycleDisplayTitle,
+  getSlotCount,
 } from '../utils/calculations';
 import { StatusBadge } from './StatusBadge';
 
@@ -68,7 +70,11 @@ export function BorrowerDetailDrawer({
 
   const [copiedReminder, setCopiedReminder] = useState(false);
 
-  const cycleTitle = getCycleDisplayTitle(activeCycle);
+  const slotCount = getSlotCount(loan.collectionType);
+  const cycleTitle =
+    loan.collectionType === 'monthly'
+      ? `${activeCycle.maatham} ${activeCycle.varudam} (மாதாந்திரம்)`
+      : getCycleDisplayTitle(activeCycle);
   const reminderMessage = buildReminderMessageText(loan, activeSummary, cycleTitle);
   const whatsappUrl = buildWhatsAppReminderUrl(loan, activeSummary, cycleTitle);
 
@@ -127,6 +133,9 @@ export function BorrowerDetailDrawer({
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded bg-[#5B1424] px-2 py-0.5 text-xs font-bold text-white tabular-nums">
                 {loan.loanNumber}
+              </span>
+              <span className="rounded border border-[#E5C77D] bg-[#FFF9EB] px-2 py-0.5 text-[11px] font-bold text-[#5B1424]">
+                {getCollectionTypeLabel(loan.collectionType)}
               </span>
               <StatusBadge status={status} />
             </div>
@@ -326,10 +335,12 @@ export function BorrowerDetailDrawer({
                   >
                     <div className="flex items-center justify-between text-xs font-bold">
                       <span className="text-[#1F1718]">
-                        {getCycleDisplayTitle(cycle)}
+                        {loan.collectionType === 'monthly'
+                          ? `${cycle.maatham} ${cycle.varudam}`
+                          : getCycleDisplayTitle(cycle)}
                       </span>
                       <span className="text-[11px] text-[#5B1424] tabular-nums">
-                        {summary.paidSlotCount}/15 தவணைகள்
+                        {summary.paidSlotCount}/{slotCount} தவணைகள்
                       </span>
                     </div>
                     <div className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums">

@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Trash2, X } from 'lucide-react';
 import { CollectionSlot, CycleLedgerEntry, LoanRecord, SlotStatus } from '../types/ledger';
-import { calculateEntrySummary, formatINR, formatNumberIN } from '../utils/calculations';
+import {
+  calculateEntrySummary,
+  formatINR,
+  formatNumberIN,
+  getSlotCount,
+} from '../utils/calculations';
 
 interface SlotQuickModalProps {
   loan: LoanRecord;
@@ -43,7 +48,10 @@ export function SlotQuickModal({
   onSaveSlot,
   onClose,
 }: SlotQuickModalProps) {
-  const [slotNumber, setSlotNumber] = useState(initialSlotNumber);
+  const slotCount = getSlotCount(loan.collectionType);
+  const [slotNumber, setSlotNumber] = useState(
+    Math.min(slotCount, Math.max(1, initialSlotNumber))
+  );
   const currentSlot = entry.slots.find((s) => s.slotNumber === slotNumber) ?? {
     slotNumber,
     amount: null,
@@ -61,8 +69,8 @@ export function SlotQuickModal({
   const amountInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    setSlotNumber(initialSlotNumber);
-  }, [initialSlotNumber]);
+    setSlotNumber(Math.min(slotCount, Math.max(1, initialSlotNumber)));
+  }, [initialSlotNumber, slotCount]);
 
   useEffect(() => {
     const slot = entry.slots.find((s) => s.slotNumber === slotNumber);
@@ -87,18 +95,18 @@ export function SlotQuickModal({
         setSlotNumber((prev) => Math.max(1, prev - 1));
       } else if (e.altKey && e.key === 'ArrowRight') {
         e.preventDefault();
-        setSlotNumber((prev) => Math.min(15, prev + 1));
+        setSlotNumber((prev) => Math.min(slotCount, prev + 1));
       } else if (!isTextLike && e.key === 'ArrowLeft') {
         e.preventDefault();
         setSlotNumber((prev) => Math.max(1, prev - 1));
       } else if (!isTextLike && e.key === 'ArrowRight') {
         e.preventDefault();
-        setSlotNumber((prev) => Math.min(15, prev + 1));
+        setSlotNumber((prev) => Math.min(slotCount, prev + 1));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, slotCount]);
 
   const parsedAmount = amountInput.trim() === '' ? null : Math.max(0, Number(amountInput) || 0);
 
@@ -135,7 +143,7 @@ export function SlotQuickModal({
 
   const handleSave = (advanceNext: boolean) => {
     onSaveSlot(loan.id, buildSlotPayload());
-    if (advanceNext && slotNumber < 15) {
+    if (advanceNext && slotNumber < slotCount) {
       setSlotNumber((prev) => prev + 1);
       setTimeout(() => amountInputRef.current?.focus(), 20);
     } else {
@@ -181,7 +189,7 @@ export function SlotQuickModal({
               {loan.borrowerName}
             </h2>
             <p className="text-[11px] font-medium text-[#655859]">
-              கட்டம் {slotNumber} / 15 • <span className="hidden sm:inline">Alt + ←/→ அல்லது Tab மூலம் நகரலாம்</span>
+              கட்டம் {slotNumber} / {slotCount} • <span className="hidden sm:inline">Alt + ←/→ அல்லது Tab மூலம் நகரலாம்</span>
             </p>
           </div>
           <button
@@ -195,10 +203,10 @@ export function SlotQuickModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {/* Quick 1-15 Slot Selector Strip */}
+          {/* Quick Slot Selector Strip */}
           <div>
             <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#655859]">
-              <span>கட்டத்தைத் தேர்ந்தெடுக்கவும் (1–15)</span>
+              <span>கட்டத்தைத் தேர்ந்தெடுக்கவும் (1–{slotCount})</span>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
@@ -210,12 +218,12 @@ export function SlotQuickModal({
                   <ArrowLeft className="h-3.5 w-3.5" />
                 </button>
                 <span className="px-1.5 font-bold text-[#5B1424] tabular-nums">
-                  {slotNumber} / 15
+                  {slotNumber} / {slotCount}
                 </span>
                 <button
                   type="button"
-                  disabled={slotNumber >= 15}
-                  onClick={() => setSlotNumber((p) => Math.min(15, p + 1))}
+                  disabled={slotNumber >= slotCount}
+                  onClick={() => setSlotNumber((p) => Math.min(slotCount, p + 1))}
                   title="அடுத்த கட்டம்"
                   className="rounded border border-[#E8DFD5] bg-white p-1 text-[#1F1718] hover:border-[#C9972C] disabled:opacity-35"
                 >
@@ -223,8 +231,8 @@ export function SlotQuickModal({
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-5 gap-1.5">
-              {entry.slots.map((s) => {
+            <div className={`grid gap-1.5 ${slotCount === 12 ? 'grid-cols-4' : 'grid-cols-5'}`}>
+              {entry.slots.slice(0, slotCount).map((s) => {
                 const isSelected = s.slotNumber === slotNumber;
                 const hasAmount = s.amount !== null && s.amount > 0;
                 const isMissed = s.status === 'missed';
@@ -429,7 +437,7 @@ export function SlotQuickModal({
           </button>
 
           <div className="flex items-center gap-2">
-            {slotNumber < 15 && (
+            {slotNumber < slotCount && (
               <button
                 type="button"
                 onClick={() => handleSave(true)}

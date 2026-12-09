@@ -1,5 +1,5 @@
 import { Edit2, MapPin, MessageCircle, Phone, Plus, Trash2 } from 'lucide-react';
-import { CollectionCycle, LoanRecord } from '../types/ledger';
+import { CollectionCycle, CollectionType, LoanRecord } from '../types/ledger';
 import {
   buildWhatsAppReminderUrl,
   calculateAggregateTotals,
@@ -8,6 +8,7 @@ import {
   formatINR,
   formatNumberIN,
   getCycleDisplayTitle,
+  getSlotCount,
 } from '../utils/calculations';
 import { LedgerRowData } from './LedgerTableDesktop';
 import { StatusBadge } from './StatusBadge';
@@ -15,6 +16,7 @@ import { StatusBadge } from './StatusBadge';
 interface LedgerCardsMobileProps {
   rows: LedgerRowData[];
   cycle: CollectionCycle;
+  collectionType: CollectionType;
   selectedLoanId?: string | null;
   groupByArea: boolean;
   onSelectBorrower: (loanId: string) => void;
@@ -26,6 +28,7 @@ interface LedgerCardsMobileProps {
 export function LedgerCardsMobile({
   rows,
   cycle,
+  collectionType,
   selectedLoanId,
   groupByArea,
   onSelectBorrower,
@@ -33,7 +36,11 @@ export function LedgerCardsMobile({
   onEditLoan,
   onDeleteLoan,
 }: LedgerCardsMobileProps) {
-  const cycleTitle = getCycleDisplayTitle(cycle);
+  const slotCount = getSlotCount(collectionType);
+  const cycleTitle =
+    collectionType === 'monthly'
+      ? `${cycle.maatham} ${cycle.varudam} (மாதாந்திரம்)`
+      : getCycleDisplayTitle(cycle);
 
   const groupedSections: Array<{ area: string; items: LedgerRowData[] }> = (() => {
     if (!groupByArea) {
@@ -201,14 +208,14 @@ export function LedgerCardsMobile({
                     </div>
                   </div>
 
-                  {/* 5x3 Quick-Tap 15-Slot Matrix */}
+                  {/* Quick-Tap Installment Matrix (15 Weekly / 12 Monthly) */}
                   <div className="p-3">
                     <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-[#655859]">
-                      <span>15 தவணைக் கட்டங்கள் (தட்டிப் பதியவும்)</span>
-                      <span className="tabular-nums">{summary.paidSlotCount} / 15</span>
+                      <span>{slotCount} தவணைக் கட்டங்கள் (தட்டிப் பதியவும்)</span>
+                      <span className="tabular-nums">{summary.paidSlotCount} / {slotCount}</span>
                     </div>
-                    <div className="grid grid-cols-5 gap-1.5">
-                      {entry.slots.map((slot) => {
+                    <div className={`grid gap-1.5 ${slotCount === 12 ? 'grid-cols-4' : 'grid-cols-5'}`}>
+                      {entry.slots.slice(0, slotCount).map((slot) => {
                         const hasAmount = slot.amount !== null && slot.amount > 0;
                         const isMissed = slot.status === 'missed';
                         const isPartial = slot.status === 'partial';

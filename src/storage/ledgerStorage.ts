@@ -1,6 +1,6 @@
-import { LedgerDatabase } from '../types/ledger';
+import { CollectionType, LedgerDatabase, LoanRecord } from '../types/ledger';
 import { createSampleDatabase } from '../data/sampleData';
-import { normalizeSlots } from '../utils/calculations';
+import { getSlotCount, normalizeSlots } from '../utils/calculations';
 
 const DB_NAME = 'kadan-vasool-db';
 const DB_VERSION = 1;
@@ -36,29 +36,58 @@ export function sanitizeDatabase(raw: unknown): LedgerDatabase | null {
     return null;
   }
 
+  const migratedLoans: LoanRecord[] = candidate.loans.map((loan) => ({
+    ...loan,
+    collectionType: (loan.collectionType === 'monthly' ? 'monthly' : 'weekly') as CollectionType,
+  }));
+
+  const loanTypeById = new Map<string, CollectionType>();
+  for (const loan of migratedLoans) {
+    loanTypeById.set(loan.id, loan.collectionType);
+  }
+
   const normalizedEntries: LedgerDatabase['entriesByCycle'] = {};
   for (const [cycleId, cycleMap] of Object.entries(candidate.entriesByCycle)) {
     if (!cycleMap || typeof cycleMap !== 'object') continue;
     normalizedEntries[cycleId] = {};
     for (const [loanId, entry] of Object.entries(cycleMap)) {
       if (!entry || typeof entry !== 'object') continue;
+      const slotCount = getSlotCount(loanTypeById.get(loanId) ?? 'weekly');
       normalizedEntries[cycleId][loanId] = {
         loanId,
         openingBalance: Math.max(0, Number(entry.openingBalance) || 0),
-        slots: normalizeSlots(entry.slots),
+        slots: normalizeSlots(entry.slots, slotCount),
       };
     }
   }
 
-  const cycles = candidate.cycles.length > 0 ? candidate.cycles : createSampleDatabase().cycles;
+  const sample = createSampleDatabase();
+  const isV1Upgrade = (candidate.version ?? 1) < 2 && migratedLoans.every((l) => l.collectionType === 'weekly');
+  let finalLoans = migratedLoans;
+  if (isV1Upgrade) {
+    const monthlySampleLoans = sample.loans.filter((l) => l.collectionType === 'monthly');
+    finalLoans = [...migratedLoans, ...monthlySampleLoans];
+    for (const cycleId of Object.keys(normalizedEntries)) {
+      const sampleCycleMap = sample.entriesByCycle[cycleId];
+      if (sampleCycleMap) {
+        for (const mLoan of monthlySampleLoans) {
+          if (sampleCycleMap[mLoan.id]) {
+            normalizedEntries[cycleId][mLoan.id] = sampleCycleMap[mLoan.id];
+          }
+        }
+      }
+    }
+  }
+
+  const cycles = candidate.cycles.length > 0 ? candidate.cycles : sample.cycles;
   const activeCycleId =
     candidate.activeCycleId && cycles.some((c) => c.id === candidate.activeCycleId)
       ? candidate.activeCycleId
       : cycles[cycles.length - 1].id;
 
   return {
-    version: 1,
-    loans: candidate.loans,
+    version: 2,
+    loans: finalLoans,
     cycles,
     entriesByCycle: normalizedEntries,
     activeCycleId,

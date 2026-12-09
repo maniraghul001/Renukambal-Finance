@@ -69,7 +69,7 @@ export function CarryForwardModal({
             </div>
             <p className="text-[#655859]">
               தற்போதைய <span className="font-bold text-[#1F1718]">பாக்கி</span> தொகை புதிய சுழற்சியின்{' '}
-              <span className="font-bold text-[#1F1718]">முன்பாக்கி</span>-யாகத் தானாக மாற்றப்படும். 1–15 கட்டங்கள் புதிதாகத் தொடங்கும்.
+              <span className="font-bold text-[#1F1718]">முன்பாக்கி</span>-யாகத் தானாக மாற்றப்படும். தவணைக் கட்டங்கள் புதிதாகத் தொடங்கும்.
             </p>
             <div className="mt-2 flex items-center justify-between border-t border-[#E5C77D] pt-2 font-bold text-[#5B1424]">
               <span>கொண்டு செல்லப்படும் மொத்த பாக்கி:</span>

@@ -2,8 +2,10 @@ export type SlotStatus = 'pending' | 'paid' | 'partial' | 'missed';
 
 export type LoanStatusKey = 'active' | 'due_soon' | 'overdue' | 'settled' | 'overpaid';
 
+export type CollectionType = 'weekly' | 'monthly';
+
 export interface CollectionSlot {
-  slotNumber: number; // 1 to 15
+  slotNumber: number; // 1 to 15 (weekly) or 1 to 12 (monthly)
   amount: number | null;
   date?: string; // ISO YYYY-MM-DD
   note?: string;
@@ -12,7 +14,8 @@ export interface CollectionSlot {
 
 export interface LoanRecord {
   id: string;
-  loanNumber: string; // கடன் எண்
+  collectionType: CollectionType; // 'weekly' (வாராந்திர) | 'monthly' (மாதாந்திர)
+  loanNumber: string; // கடன் எண் (KL-101 / ML-101)
   areaStreet: string; // ஊர் - தெரு
   borrowerName: string; // கடன் பெற்றவர் பெயர்
   phone: string; // செல் நம்பர்

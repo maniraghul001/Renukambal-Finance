@@ -1,4 +1,10 @@
-import { CollectionCycle, CycleLedgerEntry, LedgerDatabase, LoanRecord } from '../types/ledger';
+import {
+  CollectionCycle,
+  CollectionType,
+  CycleLedgerEntry,
+  LedgerDatabase,
+  LoanRecord,
+} from '../types/ledger';
 import {
   BRAND_NAME_TAMIL,
   BRAND_SUBTITLE_TAMIL,
@@ -6,6 +12,8 @@ import {
   createDefaultEntry,
   deriveLoanStatus,
   formatDisplayDate,
+  getCollectionTypeLabel,
+  getSlotCount,
   STATUS_META,
 } from './calculations';
 import { sanitizeDatabase } from '../storage/ledgerStorage';
@@ -21,15 +29,20 @@ function escapeCsvCell(value: string | number): string {
 export function generateCycleCSV(
   loans: LoanRecord[],
   entriesMap: Record<string, CycleLedgerEntry>,
-  cycle: CollectionCycle
+  cycle: CollectionCycle,
+  collectionType: CollectionType = 'weekly'
 ): string {
+  const slotCount = getSlotCount(collectionType);
+  const typeLabel = getCollectionTypeLabel(collectionType);
   const todayIso = new Date().toISOString().slice(0, 10);
+  const cycleStamp =
+    collectionType === 'monthly'
+      ? `மாதம்: ${cycle.maatham} ${cycle.varudam} • ${typeLabel}`
+      : `சுழற்சி: ${cycle.kizhamai} — ${cycle.maatham} ${cycle.varudam} • ${typeLabel}`;
+
   const metadataRows = [
     [BRAND_NAME_TAMIL, BRAND_SUBTITLE_TAMIL].map(escapeCsvCell).join(','),
-    [
-      `சுழற்சி: ${cycle.kizhamai} — ${cycle.maatham} ${cycle.varudam}`,
-      `ஏற்றுமதி தேதி: ${formatDisplayDate(todayIso)}`,
-    ]
+    [cycleStamp, `ஏற்றுமதி தேதி: ${formatDisplayDate(todayIso)}`]
       .map(escapeCsvCell)
       .join(','),
     '',
@@ -46,7 +59,7 @@ export function generateCycleCSV(
     'கடன் தொகை',
     'ந.புள்ளி / நடப்பு பாக்கி',
     'சுழற்சி',
-    ...Array.from({ length: 15 }, (_, i) => `கட்டம் ${i + 1}`),
+    ...Array.from({ length: slotCount }, (_, i) => `கட்டம் ${i + 1}`),
     'முன்பாக்கி',
     'வரவு',
     'பாக்கி',
@@ -54,13 +67,19 @@ export function generateCycleCSV(
     'நிலை',
   ];
 
-  const cycleLabel = `${cycle.kizhamai} - ${cycle.maatham} ${cycle.varudam}`;
+  const cycleLabel =
+    collectionType === 'monthly'
+      ? `${cycle.maatham} ${cycle.varudam}`
+      : `${cycle.kizhamai} - ${cycle.maatham} ${cycle.varudam}`;
 
   const rows = loans.map((loan) => {
     const entry = entriesMap[loan.id] ?? createDefaultEntry(loan);
     const summary = calculateEntrySummary(entry);
     const status = deriveLoanStatus(loan, summary);
-    const slotCells = entry.slots.map((s) => (s.amount !== null ? s.amount : ''));
+    const slotCells = Array.from({ length: slotCount }, (_, idx) => {
+      const s = entry.slots[idx];
+      return s && s.amount !== null ? s.amount : '';
+    });
 
     return [
       loan.loanNumber,
@@ -105,21 +124,52 @@ export function downloadTextFile(filename: string, content: string, mimeType: st
 
 export interface BrandedBackupPayload extends LedgerDatabase {
   organization: string;
+  collectionType?: CollectionType;
   exportedAt: string;
 }
 
-export function buildJsonBackupPayload(db: LedgerDatabase): BrandedBackupPayload {
+export function buildJsonBackupPayload(
+  db: LedgerDatabase,
+  collectionType?: CollectionType
+): BrandedBackupPayload {
+  if (!collectionType) {
+    return {
+      organization: BRAND_NAME_TAMIL,
+      exportedAt: new Date().toISOString(),
+      ...db,
+    };
+  }
+
+  const scopedLoans = db.loans.filter((l) => l.collectionType === collectionType);
+  const scopedIds = new Set(scopedLoans.map((l) => l.id));
+  const scopedEntriesByCycle: LedgerDatabase['entriesByCycle'] = {};
+  for (const [cid, map] of Object.entries(db.entriesByCycle)) {
+    scopedEntriesByCycle[cid] = {};
+    for (const [lid, entry] of Object.entries(map)) {
+      if (scopedIds.has(lid)) {
+        scopedEntriesByCycle[cid][lid] = entry;
+      }
+    }
+  }
+
   return {
     organization: BRAND_NAME_TAMIL,
+    collectionType,
     exportedAt: new Date().toISOString(),
     ...db,
+    loans: scopedLoans,
+    entriesByCycle: scopedEntriesByCycle,
   };
 }
 
-export function exportDatabaseToJSON(db: LedgerDatabase): void {
+export function exportDatabaseToJSON(
+  db: LedgerDatabase,
+  collectionType?: CollectionType
+): void {
   const dateStr = new Date().toISOString().slice(0, 10);
-  const filename = `renukambal_finance_backup_${dateStr}.json`;
-  const payload = buildJsonBackupPayload(db);
+  const suffix = collectionType ? `_${collectionType}` : '';
+  const filename = `renukambal_finance${suffix}_backup_${dateStr}.json`;
+  const payload = buildJsonBackupPayload(db, collectionType);
   downloadTextFile(filename, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
 }
 

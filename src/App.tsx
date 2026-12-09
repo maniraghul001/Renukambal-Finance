@@ -30,6 +30,7 @@ import {
 import {
   CollectionCycle,
   CollectionSlot,
+  CollectionType,
   LedgerDatabase,
   LoanRecord,
   LoanStatusKey,
@@ -44,6 +45,8 @@ import {
   createEmptySlots,
   deriveLoanStatus,
   extractAreaTown,
+  getCollectionTypeLabel,
+  getSlotCount,
   SortDirection,
   SortKey,
   sortLedgerRows,
@@ -92,6 +95,7 @@ interface ToastState {
 
 export function App() {
   const [db, setDb] = useState<LedgerDatabase>(() => loadInitialDatabaseSync());
+  const [collectionType, setCollectionType] = useState<CollectionType>('weekly');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [areaFilter, setAreaFilter] = useState<string>('all');
@@ -196,7 +200,16 @@ export function App() {
     return db.cycles.find((c) => c.id === db.activeCycleId) ?? db.cycles[db.cycles.length - 1];
   }, [db]);
 
-  // Build calculated rows for active cycle
+  const weeklyLoanCount = useMemo(
+    () => db.loans.filter((l) => l.collectionType !== 'monthly').length,
+    [db.loans]
+  );
+  const monthlyLoanCount = useMemo(
+    () => db.loans.filter((l) => l.collectionType === 'monthly').length,
+    [db.loans]
+  );
+
+  // Build calculated rows for active cycle & active collectionType (Weekly vs Monthly)
   const allRows: LedgerRowData[] = useMemo(() => {
     if (!activeCycle) return [];
     const hasCycleRegistry = Object.prototype.hasOwnProperty.call(
@@ -207,6 +220,10 @@ export function App() {
 
     return db.loans
       .filter((loan) => {
+        const loanType = loan.collectionType ?? 'weekly';
+        if (loanType !== collectionType) {
+          return false;
+        }
         if (hasCycleRegistry && !cycleEntries[loan.id]) {
           return false;
         }
@@ -218,7 +235,7 @@ export function App() {
         const status = deriveLoanStatus(loan, summary);
         return { loan, entry, summary, status };
       });
-  }, [db, activeCycle]);
+  }, [db, activeCycle, collectionType]);
 
   const areaOptions = useMemo(() => {
     const towns = new Set<string>();
@@ -246,23 +263,32 @@ export function App() {
     areaFilter !== 'all' ||
     searchQuery.trim().length > 0;
 
-  const cycleTotals = useMemo(() => calculateAggregateTotals(allRows), [allRows]);
+  const activeSlotCount = getSlotCount(collectionType);
+  const cycleTotals = useMemo(
+    () => calculateAggregateTotals(allRows, activeSlotCount),
+    [allRows, activeSlotCount]
+  );
   const filteredTotals = useMemo(
-    () => (isFiltered ? calculateAggregateTotals(filteredAndSortedRows) : cycleTotals),
-    [isFiltered, filteredAndSortedRows, cycleTotals]
+    () =>
+      isFiltered
+        ? calculateAggregateTotals(filteredAndSortedRows, activeSlotCount)
+        : cycleTotals,
+    [isFiltered, filteredAndSortedRows, activeSlotCount, cycleTotals]
   );
 
   const suggestedLoanNumber = useMemo(() => {
+    const prefix = collectionType === 'monthly' ? 'ML-' : 'KL-';
     let maxNum = 100;
     for (const l of db.loans) {
+      if ((l.collectionType ?? 'weekly') !== collectionType) continue;
       const m = /(\d+)/.exec(l.loanNumber);
       if (m) {
         const n = Number(m[1]);
         if (n > maxNum) maxNum = n;
       }
     }
-    return `KL-${maxNum + 1}`;
-  }, [db.loans]);
+    return `${prefix}${maxNum + 1}`;
+  }, [db.loans, collectionType]);
 
   if (!activeCycle) {
     return (
@@ -351,30 +377,32 @@ export function App() {
             l.id === editingId ? { ...l, ...payload } : l
           );
           const cycleMap = { ...(prev.entriesByCycle[activeCycle.id] ?? {}) };
-          const existingEntry = cycleMap[editingId] ?? {
-            loanId: editingId,
-            openingBalance: cycleOpeningBalance,
-            slots: createEmptySlots(),
-          };
-          cycleMap[editingId] = {
-            ...existingEntry,
-            openingBalance: cycleOpeningBalance,
-          };
-          const updatedDb: LedgerDatabase = {
-            ...prev,
-            loans: nextLoans,
-            entriesByCycle: {
-              ...prev.entriesByCycle,
-              [activeCycle.id]: cycleMap,
-            },
-          };
-          return syncSubsequentCycles(updatedDb, activeCycle.id, editingId);
-        },
-        `${payload.loanNumber} விவரங்கள் புதுப்பிக்கப்பட்டன`,
-        true
-      );
+        const slotCount = getSlotCount(payload.collectionType);
+        const existingEntry = cycleMap[editingId] ?? {
+          loanId: editingId,
+          openingBalance: cycleOpeningBalance,
+          slots: createEmptySlots(slotCount),
+        };
+        cycleMap[editingId] = {
+          ...existingEntry,
+          openingBalance: cycleOpeningBalance,
+        };
+        const updatedDb: LedgerDatabase = {
+          ...prev,
+          loans: nextLoans,
+          entriesByCycle: {
+            ...prev.entriesByCycle,
+            [activeCycle.id]: cycleMap,
+          },
+        };
+        return syncSubsequentCycles(updatedDb, activeCycle.id, editingId);
+      },
+      `${payload.loanNumber} விவரங்கள் புதுப்பிக்கப்பட்டன`,
+      true
+    );
     } else {
-      const newId = `loan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const prefixId = payload.collectionType === 'monthly' ? 'mloan' : 'loan';
+      const newId = `${prefixId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const newLoan: LoanRecord = {
         ...payload,
         id: newId,
@@ -386,7 +414,7 @@ export function App() {
           cycleMap[newId] = {
             loanId: newId,
             openingBalance: cycleOpeningBalance,
-            slots: createEmptySlots(),
+            slots: createEmptySlots(getSlotCount(payload.collectionType)),
           };
           return {
             ...prev,
@@ -467,10 +495,12 @@ export function App() {
     const csv = generateCycleCSV(
       filteredAndSortedRows.map((r) => r.loan),
       db.entriesByCycle[activeCycle.id] ?? {},
-      activeCycle
+      activeCycle,
+      collectionType
     );
     const todayIso = new Date().toISOString().slice(0, 10);
-    const filename = `Renukambal_Finance_Ledger_${todayIso}.csv`;
+    const typeTag = collectionType === 'monthly' ? 'Monthly' : 'Weekly';
+    const filename = `Renukambal_Finance_${typeTag}_Ledger_${todayIso}.csv`;
     downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
     showToast('CSV கோப்பு பதிவிறக்கப்பட்டது');
   };
@@ -669,7 +699,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => exportDatabaseToJSON(db)}
+              onClick={() => exportDatabaseToJSON(db, collectionType)}
               title="JSON காப்புப் பிரதி"
               className="hidden items-center gap-1.5 rounded-lg border border-[#E5C77D]/35 bg-[#430E1A]/60 px-2.5 py-2 text-xs font-bold text-white transition hover:border-[#C9972C] hover:bg-[#430E1A] lg:inline-flex"
             >
@@ -745,7 +775,9 @@ export function App() {
         </div>
         <div className="mt-2 flex items-center justify-between text-[10px] font-bold text-[#1F1718] tabular-nums">
           <span>
-            சுழற்சி: {activeCycle.kizhamai} — {activeCycle.maatham} {activeCycle.varudam}
+            {collectionType === 'monthly'
+              ? `மாதம்: ${activeCycle.maatham} ${activeCycle.varudam} • ${getCollectionTypeLabel(collectionType)}`
+              : `சுழற்சி: ${activeCycle.kizhamai} — ${activeCycle.maatham} ${activeCycle.varudam} • ${getCollectionTypeLabel(collectionType)}`}
           </span>
           <span>
             அச்சு நேரம்: {new Date().toLocaleString('ta-IN')}
@@ -755,6 +787,74 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-[1680px] overflow-x-hidden space-y-4 px-4 pt-4 pb-24 sm:px-6 sm:pt-5 md:pb-6">
+        {/* Weekly vs Monthly Ledger Switcher */}
+        <section
+          aria-label="வசூல் முறை தேர்வு"
+          className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E8DFD5] bg-white p-1.5 shadow-2xs"
+        >
+          <div className="grid w-full grid-cols-2 gap-1.5 sm:inline-flex sm:w-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setCollectionType('weekly');
+                setAreaFilter('all');
+                setSelectedBorrowerId(null);
+                setActiveSlotTarget(null);
+              }}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-xs font-extrabold transition sm:text-sm ${
+                collectionType === 'weekly'
+                  ? 'border-[#C9972C] bg-[#5B1424] text-white shadow-xs'
+                  : 'border-transparent bg-[#FAF7F2] text-[#1F1718] hover:border-[#E5C77D] hover:bg-[#FFF9EB]'
+              }`}
+            >
+              <span>வாராந்திர வசூல்</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                  collectionType === 'weekly'
+                    ? 'bg-[#C9972C] text-[#1F1718]'
+                    : 'border border-[#E8DFD5] bg-white text-[#5B1424]'
+                }`}
+              >
+                {weeklyLoanCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setCollectionType('monthly');
+                setAreaFilter('all');
+                setSelectedBorrowerId(null);
+                setActiveSlotTarget(null);
+              }}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-xs font-extrabold transition sm:text-sm ${
+                collectionType === 'monthly'
+                  ? 'border-[#C9972C] bg-[#5B1424] text-white shadow-xs'
+                  : 'border-transparent bg-[#FAF7F2] text-[#1F1718] hover:border-[#E5C77D] hover:bg-[#FFF9EB]'
+              }`}
+            >
+              <span>மாதாந்திர வசூல்</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                  collectionType === 'monthly'
+                    ? 'bg-[#C9972C] text-[#1F1718]'
+                    : 'border border-[#E8DFD5] bg-white text-[#5B1424]'
+                }`}
+              >
+                {monthlyLoanCount}
+              </span>
+            </button>
+          </div>
+
+          <div className="hidden items-center gap-2 pr-2 text-xs font-semibold text-[#655859] md:flex">
+            <span>
+              {collectionType === 'monthly'
+                ? '12 மாத தவணைப் பதிவேடு (ML)'
+                : '15 வார தவணைப் பதிவேடு (KL)'}
+            </span>
+          </div>
+        </section>
+
         {activeTab === 'reports' ? (
           <>
             <div className="no-print">
@@ -772,6 +872,7 @@ export function App() {
               <LedgerTableDesktop
                 rows={filteredAndSortedRows}
                 cycle={activeCycle}
+                collectionType={collectionType}
                 selectedLoanId={selectedLoanIdForHighlight}
                 sortKey={sortKey}
                 sortDirection={sortDirection}
@@ -789,12 +890,12 @@ export function App() {
         ) : activeTab === 'settings' ? (
           <div className="no-print">
             <SettingsView
-              totalLoans={db.loans.length}
+              totalLoans={allRows.length}
               totalCycles={db.cycles.length}
               canInstallPwa={Boolean(deferredInstallPrompt)}
               isStandalone={isStandalone}
               onInstallPwa={handleInstallPwa}
-              onExportJSON={() => exportDatabaseToJSON(db)}
+              onExportJSON={() => exportDatabaseToJSON(db, collectionType)}
               onTriggerImportJSON={() => fileInputRef.current?.click()}
               onOpenCarryForward={() => setShowCarryForward(true)}
               onResetSampleData={handleResetSampleData}
@@ -805,6 +906,7 @@ export function App() {
         <CycleHeaderBar
           cycles={db.cycles}
           activeCycle={activeCycle}
+          collectionType={collectionType}
           onSelectCycle={(cycleId) =>
             commitDb((prev) => ({ ...prev, activeCycleId: cycleId }))
           }
@@ -1053,6 +1155,7 @@ export function App() {
               <LedgerTableDesktop
                 rows={filteredAndSortedRows}
                 cycle={activeCycle}
+                collectionType={collectionType}
                 selectedLoanId={selectedLoanIdForHighlight}
                 sortKey={sortKey}
                 sortDirection={sortDirection}
@@ -1080,6 +1183,7 @@ export function App() {
               <LedgerCardsMobile
                 rows={filteredAndSortedRows}
                 cycle={activeCycle}
+                collectionType={collectionType}
                 selectedLoanId={selectedLoanIdForHighlight}
                 groupByArea={groupByArea}
                 onSelectBorrower={(loanId) => setSelectedBorrowerId(loanId)}
@@ -1152,6 +1256,7 @@ export function App() {
       {loanFormState.open && (
         <LoanFormModal
           existingLoan={loanFormState.loan}
+          collectionType={collectionType}
           currentCycleOpeningBalance={
             loanFormState.loan
               ? (db.entriesByCycle[activeCycle.id]?.[loanFormState.loan.id]?.openingBalance ??

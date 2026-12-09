@@ -1,13 +1,15 @@
-import { LedgerDatabase } from '../types/ledger';
-import { createEmptySlots } from '../utils/calculations';
+import { LedgerDatabase, LoanRecord } from '../types/ledger';
+import { createEmptySlots, getSlotCount } from '../utils/calculations';
 
 export function createSampleDatabase(): LedgerDatabase {
   const prevCycleId = 'cycle-2026-11';
   const currentCycleId = 'cycle-2026-12';
 
-  const loans = [
+  const loans: LoanRecord[] = [
+    // Weekly Loans (வாராந்திர வசூல் — 15 slots)
     {
       id: 'loan-101',
+      collectionType: 'weekly',
       loanNumber: 'KL-101',
       areaStreet: 'மதுரை - தெற்கு மாசி வீதி',
       borrowerName: 'முருகன் செல்லப்பா',
@@ -22,13 +24,14 @@ export function createSampleDatabase(): LedgerDatabase {
     },
     {
       id: 'loan-102',
+      collectionType: 'weekly',
       loanNumber: 'KL-102',
       areaStreet: 'மதுரை - கோரிப்பாளையம்',
       borrowerName: 'லட்சுமி நாராயணன்',
       phone: '94432 78210',
       occupation: 'தையல் கடை',
       startDate: '2026-09-20',
-      endDate: '2026-12-18', // Due soon (within 14 days of 2026-12-08)
+      endDate: '2026-12-18', // Due soon
       principalAmount: 20000,
       initialBalance: 20000,
       searchTags: 'lakshmi narayanan goripalayam tailoring',
@@ -36,6 +39,7 @@ export function createSampleDatabase(): LedgerDatabase {
     },
     {
       id: 'loan-103',
+      collectionType: 'weekly',
       loanNumber: 'KL-103',
       areaStreet: 'திருச்சி - தில்லை நகர்',
       borrowerName: 'கார்த்திகேயன் சுந்தரம்',
@@ -50,6 +54,7 @@ export function createSampleDatabase(): LedgerDatabase {
     },
     {
       id: 'loan-104',
+      collectionType: 'weekly',
       loanNumber: 'KL-104',
       areaStreet: 'கோவை - காந்திபுரம் 3வது தெரு',
       borrowerName: 'செல்வம் பழனிசாமி',
@@ -64,6 +69,7 @@ export function createSampleDatabase(): LedgerDatabase {
     },
     {
       id: 'loan-105',
+      collectionType: 'weekly',
       loanNumber: 'KL-105',
       areaStreet: 'சேலம் - அம்மாபேட்டை',
       borrowerName: 'மீனாட்சி சுப்பிரமணியன்',
@@ -78,6 +84,7 @@ export function createSampleDatabase(): LedgerDatabase {
     },
     {
       id: 'loan-106',
+      collectionType: 'weekly',
       loanNumber: 'KL-106',
       areaStreet: 'தஞ்சாவூர் - கீழவாசல்',
       borrowerName: 'ராஜா முகமது',
@@ -92,6 +99,7 @@ export function createSampleDatabase(): LedgerDatabase {
     },
     {
       id: 'loan-107',
+      collectionType: 'weekly',
       loanNumber: 'KL-107',
       areaStreet: 'மதுரை - அண்ணா நகர்',
       borrowerName: 'அருண்குமார் வடிவேல்',
@@ -106,6 +114,7 @@ export function createSampleDatabase(): LedgerDatabase {
     },
     {
       id: 'loan-108',
+      collectionType: 'weekly',
       loanNumber: 'KL-108',
       areaStreet: 'ஈரோடு - பெருந்துறை சாலை',
       borrowerName: 'கவிதா ரமேஷ்',
@@ -118,10 +127,81 @@ export function createSampleDatabase(): LedgerDatabase {
       searchTags: 'kavitha ramesh erode perundurai',
       createdAt: '2026-10-20T09:00:00.000Z',
     },
+
+    // Monthly Loans (மாதாந்திர வசூல் — 12 slots)
+    {
+      id: 'mloan-101',
+      collectionType: 'monthly',
+      loanNumber: 'ML-101',
+      areaStreet: 'மதுரை - கே.கே. நகர்',
+      borrowerName: 'சுரேஷ் குமார்',
+      phone: '98425 77110',
+      occupation: 'நகைப் பட்டறை',
+      startDate: '2026-09-01',
+      endDate: '2027-09-01',
+      principalAmount: 120000,
+      initialBalance: 120000,
+      searchTags: 'suresh kumar madurai kk nagar jewellery',
+      createdAt: '2026-09-01T09:00:00.000Z',
+    },
+    {
+      id: 'mloan-102',
+      collectionType: 'monthly',
+      loanNumber: 'ML-102',
+      areaStreet: 'திருச்சி - ஸ்ரீரங்கம்',
+      borrowerName: 'வள்ளி முத்துசாமி',
+      phone: '94430 88221',
+      occupation: 'புடவை வியாபாரம்',
+      startDate: '2026-06-15',
+      endDate: '2026-12-20', // Due soon
+      principalAmount: 60000,
+      initialBalance: 60000,
+      searchTags: 'valli muthusamy trichy srirangam saree',
+      createdAt: '2026-06-15T09:00:00.000Z',
+    },
+    {
+      id: 'mloan-103',
+      collectionType: 'monthly',
+      loanNumber: 'ML-103',
+      areaStreet: 'கோவை - ஆர்.எஸ். புரம்',
+      borrowerName: 'பிரபு தேவா',
+      phone: '97865 33990',
+      occupation: 'எலக்ட்ரானிக்ஸ் கடை',
+      startDate: '2025-11-15',
+      endDate: '2026-11-15', // Overdue
+      principalAmount: 100000,
+      initialBalance: 100000,
+      searchTags: 'prabhu deva coimbatore rs puram electronics',
+      createdAt: '2025-11-15T09:00:00.000Z',
+    },
+    {
+      id: 'mloan-104',
+      collectionType: 'monthly',
+      loanNumber: 'ML-104',
+      areaStreet: 'சேலம் - 4 ரோடு',
+      borrowerName: 'கலைவாணி செந்தில்',
+      phone: '96001 44556',
+      occupation: 'அழகு நிலையம்',
+      startDate: '2026-01-10',
+      endDate: '2026-12-05',
+      principalAmount: 50000,
+      initialBalance: 50000,
+      searchTags: 'kalaivani senthil salem 4 road parlour',
+      createdAt: '2026-01-10T09:00:00.000Z',
+    },
   ];
 
-  const makeSlots = (entries: Array<{ slot: number; amount: number | null; status?: 'paid' | 'partial' | 'missed' | 'pending'; date?: string; note?: string }>) => {
-    const slots = createEmptySlots();
+  const makeSlots = (
+    entries: Array<{
+      slot: number;
+      amount: number | null;
+      status?: 'paid' | 'partial' | 'missed' | 'pending';
+      date?: string;
+      note?: string;
+    }>,
+    slotCount: number = getSlotCount('weekly')
+  ) => {
+    const slots = createEmptySlots(slotCount);
     for (const item of entries) {
       const idx = item.slot - 1;
       if (idx >= 0 && idx < slots.length) {
@@ -212,6 +292,51 @@ export function createSampleDatabase(): LedgerDatabase {
         { slot: 2, amount: 3000, date: '2026-11-22' },
       ]),
     },
+    // Monthly loans in November (12 slots)
+    'mloan-101': {
+      loanId: 'mloan-101',
+      openingBalance: 120000,
+      slots: makeSlots(
+        [
+          { slot: 1, amount: 10000, date: '2026-11-05' },
+          { slot: 2, amount: 10000, date: '2026-11-20' },
+        ],
+        12
+      ),
+    },
+    'mloan-102': {
+      loanId: 'mloan-102',
+      openingBalance: 60000,
+      slots: makeSlots(
+        [
+          { slot: 1, amount: 15000, date: '2026-11-10' },
+          { slot: 2, amount: 15000, date: '2026-11-25' },
+        ],
+        12
+      ),
+    },
+    'mloan-103': {
+      loanId: 'mloan-103',
+      openingBalance: 100000,
+      slots: makeSlots(
+        [
+          { slot: 1, amount: 20000, date: '2026-11-08' },
+          { slot: 2, amount: 0, status: 'missed', date: '2026-11-24', note: 'அடுத்த மாதம் தருவதாகக் கூறினார்' },
+        ],
+        12
+      ),
+    },
+    'mloan-104': {
+      loanId: 'mloan-104',
+      openingBalance: 50000,
+      slots: makeSlots(
+        [
+          { slot: 1, amount: 20000, date: '2026-11-05' },
+          { slot: 2, amount: 15000, date: '2026-11-22' },
+        ],
+        12
+      ),
+    },
   };
 
   // Current Cycle: டிசம்பர் 2026 (opening balances carried forward cleanly from November!)
@@ -284,10 +409,48 @@ export function createSampleDatabase(): LedgerDatabase {
         { slot: 2, amount: 3000, date: '2026-12-06' },
       ]),
     },
+    // Monthly loans in December (12 slots)
+    'mloan-101': {
+      loanId: 'mloan-101',
+      openingBalance: 100000,
+      slots: makeSlots(
+        [
+          { slot: 1, amount: 10000, date: '2026-12-03' },
+          { slot: 2, amount: 10000, date: '2026-12-08' },
+        ],
+        12
+      ),
+    },
+    'mloan-102': {
+      loanId: 'mloan-102',
+      openingBalance: 30000,
+      slots: makeSlots([{ slot: 1, amount: 15000, date: '2026-12-05' }], 12),
+    },
+    'mloan-103': {
+      loanId: 'mloan-103',
+      openingBalance: 80000,
+      slots: makeSlots(
+        [
+          { slot: 1, amount: 20000, date: '2026-12-04' },
+          { slot: 2, amount: 0, status: 'missed', date: '2026-12-07', note: 'வரவு நிலுவை' },
+        ],
+        12
+      ),
+    },
+    'mloan-104': {
+      loanId: 'mloan-104',
+      openingBalance: 15000,
+      slots: makeSlots(
+        [
+          { slot: 1, amount: 15000, date: '2026-12-04', note: 'முழுத் தொகையும் முடிந்தது' },
+        ],
+        12
+      ),
+    },
   };
 
   return {
-    version: 1,
+    version: 2,
     loans,
     cycles: [
       {
