@@ -2,11 +2,17 @@ import { AUTH_CONFIG } from '../config/authConfig';
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 
 export interface AuthSession {
-  userId?: string;
+  userId: string;
   username: string;
   email: string;
-  mode: 'supabase' | 'local';
+  mode: 'supabase';
   loggedInAt: string;
+}
+
+export interface SendOtpResult {
+  ok: boolean;
+  normalizedEmail?: string;
+  error?: string;
 }
 
 export interface LoginResult {
@@ -15,41 +21,71 @@ export interface LoginResult {
   error?: string;
 }
 
-/**
- * Converts a plain username (e.g. `admin`) into `<username>@renukambal.local`
- * while preserving inputs that already contain `@`.
- */
-export function normalizeUsernameToEmail(usernameInput: string): string {
-  const trimmed = usernameInput.trim().toLowerCase();
-  if (!trimmed) return '';
-  if (trimmed.includes('@')) {
-    return trimmed;
-  }
-  return `${trimmed}${AUTH_CONFIG.usernameDomainSuffix}`;
+const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function normalizeEmailInput(emailInput: string): string {
+  return emailInput.trim().toLowerCase();
 }
 
-function extractDisplayUsername(emailOrUsername: string): string {
-  const clean = emailOrUsername.trim().toLowerCase();
-  if (clean.endsWith(AUTH_CONFIG.usernameDomainSuffix)) {
-    return clean.slice(0, -AUTH_CONFIG.usernameDomainSuffix.length) || clean;
+export function sanitizeOtpDigits(otpInput: string): string {
+  return otpInput.replace(/\D/g, '').slice(0, 6);
+}
+
+/**
+ * Checks whether an email address is permitted when `VITE_ADMIN_EMAIL`
+ * (single email or comma-separated list) is configured.
+ * If no allowlist is configured, any valid Supabase Auth user email can attempt OTP.
+ */
+export function isEmailAllowedByConfig(
+  emailInput: string,
+  allowedEmailsRaw: string = AUTH_CONFIG.allowedAdminEmailsRaw
+): boolean {
+  const email = normalizeEmailInput(emailInput);
+  if (!email || !BASIC_EMAIL_REGEX.test(email)) return false;
+
+  const trimmedAllowlist = allowedEmailsRaw.trim();
+  if (!trimmedAllowlist) return true;
+
+  const allowedList = trimmedAllowlist
+    .split(',')
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (allowedList.length === 0) return true;
+  return allowedList.includes(email);
+}
+
+function extractDisplayUsername(email: string): string {
+  const clean = normalizeEmailInput(email);
+  const atIdx = clean.indexOf('@');
+  if (atIdx > 0) {
+    return clean.slice(0, atIdx);
   }
   return clean;
 }
 
-function readLocalAuthSession(): AuthSession | null {
-  if (typeof window === 'undefined') return null;
+function readCachedSupabaseSession(): AuthSession | null {
+  if (!isSupabaseConfigured || typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(AUTH_CONFIG.sessionStorageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AuthSession>;
-    if (!parsed || typeof parsed.username !== 'string' || !parsed.email) {
+    if (
+      !parsed ||
+      parsed.mode !== 'supabase' ||
+      typeof parsed.userId !== 'string' ||
+      !parsed.userId ||
+      typeof parsed.email !== 'string' ||
+      !parsed.email
+    ) {
+      window.localStorage.removeItem(AUTH_CONFIG.sessionStorageKey);
       return null;
     }
     return {
-      userId: typeof parsed.userId === 'string' ? parsed.userId : undefined,
-      username: parsed.username,
+      userId: parsed.userId,
+      username: parsed.username ?? extractDisplayUsername(parsed.email),
       email: parsed.email,
-      mode: parsed.mode === 'supabase' ? 'supabase' : 'local',
+      mode: 'supabase',
       loggedInAt: parsed.loggedInAt ?? new Date().toISOString(),
     };
   } catch {
@@ -57,7 +93,7 @@ function readLocalAuthSession(): AuthSession | null {
   }
 }
 
-function writeLocalAuthSession(session: AuthSession): void {
+function writeCachedSupabaseSession(session: AuthSession): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(
@@ -69,7 +105,7 @@ function writeLocalAuthSession(session: AuthSession): void {
   }
 }
 
-function clearLocalAuthSession(): void {
+function clearCachedSupabaseSession(): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(AUTH_CONFIG.sessionStorageKey);
@@ -79,120 +115,171 @@ function clearLocalAuthSession(): void {
 }
 
 export function loadInitialAuthSessionSync(): AuthSession | null {
-  return readLocalAuthSession();
+  return readCachedSupabaseSession();
 }
 
 export async function restoreAuthSession(): Promise<AuthSession | null> {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase.auth.getSession();
-      if (error || !data.session?.user) {
-        clearLocalAuthSession();
-        return null;
-      }
-      const email = data.session.user.email ?? '';
-      const session: AuthSession = {
-        userId: data.session.user.id,
-        username: extractDisplayUsername(email),
-        email,
-        mode: 'supabase',
-        loggedInAt: new Date().toISOString(),
-      };
-      writeLocalAuthSession(session);
-      return session;
-    } catch {
-      return readLocalAuthSession();
-    }
+  if (!isSupabaseConfigured || !supabase) {
+    clearCachedSupabaseSession();
+    return null;
   }
-  return readLocalAuthSession();
+
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.user) {
+      clearCachedSupabaseSession();
+      return null;
+    }
+
+    const email = data.session.user.email ?? '';
+    if (!isEmailAllowedByConfig(email)) {
+      await supabase.auth.signOut();
+      clearCachedSupabaseSession();
+      return null;
+    }
+
+    const session: AuthSession = {
+      userId: data.session.user.id,
+      username: extractDisplayUsername(email),
+      email,
+      mode: 'supabase',
+      loggedInAt: new Date().toISOString(),
+    };
+    writeCachedSupabaseSession(session);
+    return session;
+  } catch {
+    return readCachedSupabaseSession();
+  }
 }
 
-export async function loginWithCredentials(
-  usernameInput: string,
-  passwordInput: string
-): Promise<LoginResult> {
-  const email = normalizeUsernameToEmail(usernameInput);
-  if (!email || !passwordInput) {
+export async function sendEmailOtp(emailInput: string): Promise<SendOtpResult> {
+  const email = normalizeEmailInput(emailInput);
+  if (!email || !BASIC_EMAIL_REGEX.test(email)) {
     return {
       ok: false,
-      error: AUTH_CONFIG.errorMessageTamil,
+      error: AUTH_CONFIG.messages.invalidEmail,
     };
   }
 
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password: passwordInput,
-      });
+  if (!isEmailAllowedByConfig(email)) {
+    return {
+      ok: false,
+      error: AUTH_CONFIG.messages.unauthorizedEmail,
+    };
+  }
 
-      if (error || !data.session || !data.user) {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      ok: false,
+      error: AUTH_CONFIG.messages.supabaseNotConfigured,
+    };
+  }
+
+  try {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: false,
+      },
+    });
+
+    if (error) {
+      const msgLower = error.message.toLowerCase();
+      if (msgLower.includes('signups not allowed')) {
         return {
           ok: false,
-          error: AUTH_CONFIG.errorMessageTamil,
+          error: AUTH_CONFIG.messages.unauthorizedEmail,
         };
       }
-
-      const resolvedEmail = data.user.email ?? email;
-      const session: AuthSession = {
-        userId: data.user.id,
-        username: extractDisplayUsername(resolvedEmail),
-        email: resolvedEmail,
-        mode: 'supabase',
-        loggedInAt: new Date().toISOString(),
-      };
-      writeLocalAuthSession(session);
-      return { ok: true, session };
-    } catch {
+      if (
+        msgLower.includes('rate limit') ||
+        msgLower.includes('security purposes') ||
+        error.status === 429
+      ) {
+        return {
+          ok: false,
+          error: AUTH_CONFIG.messages.otpRateLimited,
+        };
+      }
       return {
         ok: false,
-        error: AUTH_CONFIG.errorMessageTamil,
+        error: AUTH_CONFIG.messages.otpSendFailed,
       };
     }
-  }
 
-  return loginWithLocalFallback(usernameInput, passwordInput);
+    return { ok: true, normalizedEmail: email };
+  } catch {
+    return {
+      ok: false,
+      error: AUTH_CONFIG.messages.otpSendFailed,
+    };
+  }
 }
 
-export function loginWithLocalFallback(
-  usernameInput: string,
-  passwordInput: string
-): LoginResult {
-  const email = normalizeUsernameToEmail(usernameInput);
-  if (!email || !passwordInput) {
+export async function verifyEmailOtp(
+  emailInput: string,
+  otpCodeInput: string
+): Promise<LoginResult> {
+  const email = normalizeEmailInput(emailInput);
+  if (!email || !BASIC_EMAIL_REGEX.test(email)) {
     return {
       ok: false,
-      error: AUTH_CONFIG.errorMessageTamil,
+      error: AUTH_CONFIG.messages.invalidEmail,
     };
   }
 
-  // Local fallback authentication when Supabase environment keys are not configured
-  const fallbackUsername = AUTH_CONFIG.localFallbackCredentials.username
-    .trim()
-    .toLowerCase();
-  const fallbackEmail = normalizeUsernameToEmail(fallbackUsername);
-
-  const usernameMatches =
-    email === fallbackEmail ||
-    usernameInput.trim().toLowerCase() === fallbackUsername;
-  const passwordMatches =
-    passwordInput === AUTH_CONFIG.localFallbackCredentials.password;
-
-  if (!usernameMatches || !passwordMatches) {
+  if (!isEmailAllowedByConfig(email)) {
     return {
       ok: false,
-      error: AUTH_CONFIG.errorMessageTamil,
+      error: AUTH_CONFIG.messages.unauthorizedEmail,
     };
   }
 
-  const session: AuthSession = {
-    username: fallbackUsername,
-    email: fallbackEmail,
-    mode: 'local',
-    loggedInAt: new Date().toISOString(),
-  };
-  writeLocalAuthSession(session);
-  return { ok: true, session };
+  const token = sanitizeOtpDigits(otpCodeInput);
+  if (token.length !== 6) {
+    return {
+      ok: false,
+      error: AUTH_CONFIG.messages.invalidOtpLength,
+    };
+  }
+
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      ok: false,
+      error: AUTH_CONFIG.messages.supabaseNotConfigured,
+    };
+  }
+
+  try {
+    const { data, error } = await supabase.auth.verifyOtp({
+      email,
+      token,
+      type: 'email',
+    });
+
+    if (error || !data.session || !data.user) {
+      return {
+        ok: false,
+        error: AUTH_CONFIG.messages.otpVerifyFailed,
+      };
+    }
+
+    const resolvedEmail = data.user.email ?? email;
+    const session: AuthSession = {
+      userId: data.user.id,
+      username: extractDisplayUsername(resolvedEmail),
+      email: resolvedEmail,
+      mode: 'supabase',
+      loggedInAt: new Date().toISOString(),
+    };
+    writeCachedSupabaseSession(session);
+    return { ok: true, session };
+  } catch {
+    return {
+      ok: false,
+      error: AUTH_CONFIG.messages.otpVerifyFailed,
+    };
+  }
 }
 
 export async function logoutAuthSession(): Promise<void> {
@@ -203,5 +290,5 @@ export async function logoutAuthSession(): Promise<void> {
       // Clear local cache even if offline
     }
   }
-  clearLocalAuthSession();
+  clearCachedSupabaseSession();
 }

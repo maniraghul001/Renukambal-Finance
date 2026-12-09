@@ -21,9 +21,11 @@ import {
   parseImportedDatabase,
 } from './exportUtils';
 import {
-  loginWithLocalFallback,
-  logoutAuthSession,
-  normalizeUsernameToEmail,
+  isEmailAllowedByConfig,
+  normalizeEmailInput,
+  sanitizeOtpDigits,
+  sendEmailOtp,
+  verifyEmailOtp,
 } from '../services/authService';
 import { AUTH_CONFIG } from '../config/authConfig';
 import { matchesLoanQuery, transliterateTamilToLatin } from './tamilSearch';
@@ -350,25 +352,33 @@ describe('CSV & Branded Backup Export', () => {
   });
 });
 
-describe('Admin Login & Username-to-Email Auth Logic', () => {
-  it('appends @renukambal.local when username lacks @ and preserves full emails', () => {
-    expect(normalizeUsernameToEmail('admin')).toBe('admin@renukambal.local');
-    expect(normalizeUsernameToEmail('  Admin  ')).toBe('admin@renukambal.local');
-    expect(normalizeUsernameToEmail('owner@renukambal.com')).toBe('owner@renukambal.com');
-    expect(normalizeUsernameToEmail('')).toBe('');
+describe('Supabase Email OTP Auth Logic', () => {
+  it('validates email format and enforces VITE_ADMIN_EMAIL allowlist when configured', () => {
+    expect(normalizeEmailInput('  Admin@Renukambal.Com  ')).toBe('admin@renukambal.com');
+    expect(sanitizeOtpDigits('12a34-5678')).toBe('123456');
+
+    expect(isEmailAllowedByConfig('anyone@example.com', '')).toBe(true);
+    expect(isEmailAllowedByConfig('bad-email', '')).toBe(false);
+
+    expect(isEmailAllowedByConfig('owner@renukambal.com', 'owner@renukambal.com')).toBe(true);
+    expect(
+      isEmailAllowedByConfig(
+        'manager@renukambal.com',
+        'owner@renukambal.com, manager@renukambal.com'
+      )
+    ).toBe(true);
+    expect(
+      isEmailAllowedByConfig('stranger@gmail.com', 'owner@renukambal.com')
+    ).toBe(false);
   });
 
-  it('authenticates valid local fallback credentials and rejects invalid ones with Tamil error', async () => {
-    const failResult = loginWithLocalFallback('admin', 'wrongpass');
-    expect(failResult.ok).toBe(false);
-    expect(failResult.error).toBe(AUTH_CONFIG.errorMessageTamil);
+  it('rejects invalid email and incomplete 6-digit OTP codes with Tamil error messages', async () => {
+    const badEmailRes = await sendEmailOtp('not-an-email');
+    expect(badEmailRes.ok).toBe(false);
+    expect(badEmailRes.error).toBe(AUTH_CONFIG.messages.invalidEmail);
 
-    const okResult = loginWithLocalFallback('admin', 'admin123');
-    expect(okResult.ok).toBe(true);
-    expect(okResult.session?.username).toBe('admin');
-    expect(okResult.session?.email).toBe('admin@renukambal.local');
-    expect(okResult.session?.mode).toBe('local');
-
-    await logoutAuthSession();
+    const shortOtpRes = await verifyEmailOtp('owner@renukambal.com', '123');
+    expect(shortOtpRes.ok).toBe(false);
+    expect(shortOtpRes.error).toBe(AUTH_CONFIG.messages.invalidOtpLength);
   });
 });
