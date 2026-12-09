@@ -1,6 +1,10 @@
 import { AlertCircle, CheckCircle2, IndianRupee, Wallet } from 'lucide-react';
 import { LoanStatusKey } from '../types/ledger';
-import { AggregateTotals, formatINR } from '../utils/calculations';
+import {
+  AggregateTotals,
+  calculateCollectionPercent,
+  formatINR,
+} from '../utils/calculations';
 
 interface SummaryCardsProps {
   totals: AggregateTotals;
@@ -21,9 +25,19 @@ export function SummaryCards({
   onSelectStatusFilter,
   onQuickCardAction,
 }: SummaryCardsProps) {
-  const { totalOpening, totalCollected, totalRemaining, totalOverpaid, counts } = totals;
-  const collectionPercent =
-    totalOpening > 0 ? Math.min(100, Math.round((totalCollected / totalOpening) * 100)) : 0;
+  const {
+    totalPrincipal,
+    totalOpening,
+    totalCollected,
+    totalRemaining,
+    totalOverpaid,
+    counts,
+  } = totals;
+  const collectionPercent = calculateCollectionPercent(
+    totalCollected,
+    totalPrincipal,
+    totalOpening
+  );
 
   const statusButtons: Array<{
     key: LoanStatusKey;
@@ -131,11 +145,11 @@ export function SummaryCards({
             style={{ width: `${collectionPercent}%` }}
           />
         </div>
-        {isFiltered && (
-          <p className="mt-1 text-[11px] text-[#655859] tabular-nums">
-            முழு சுழற்சி: {formatINR(cycleTotals.totalCollected)}
-          </p>
-        )}
+        <p className="mt-1 text-[11px] text-[#655859] tabular-nums">
+          {isFiltered
+            ? `முழு சுழற்சி: ${formatINR(cycleTotals.totalCollected)}`
+            : `மொத்த கடன் ${formatINR(totalPrincipal)}-இல் ${collectionPercent}%`}
+        </p>
       </button>
 
       {/* Card 3: Total Remaining Balance (Deep Maroon Focus) */}

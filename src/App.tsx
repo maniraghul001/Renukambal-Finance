@@ -538,7 +538,6 @@ export function App() {
     { key: 'due_soon', label: 'விரைவில் முடிவு' },
     { key: 'overdue', label: 'தவணை கடந்தது' },
     { key: 'settled', label: 'முடிந்தது' },
-    { key: 'overpaid', label: 'அதிக வரவு' },
   ];
 
   const activeNonSettledCount = allRows.filter(
@@ -963,6 +962,27 @@ export function App() {
                   </button>
                 );
               })}
+
+              {/* High balance sort pill */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (sortKey === 'remainingBalance' && sortDirection === 'desc') {
+                    setSortKey('default');
+                  } else {
+                    setSortKey('remainingBalance');
+                    setSortDirection('desc');
+                  }
+                }}
+                title="அதிக பாக்கி முதல் குறைந்த பாக்கி வரை வரிசைப்படுத்து"
+                className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
+                  sortKey === 'remainingBalance' && sortDirection === 'desc'
+                    ? 'border-[#C9972C] bg-[#C9972C] text-[#1F1718]'
+                    : 'border-[#E5C77D] bg-[#FFF9EB] text-[#5B1424] hover:border-[#C9972C]'
+                }`}
+              >
+                அதிக பாக்கி
+              </button>
             </div>
 
             {isFiltered && (

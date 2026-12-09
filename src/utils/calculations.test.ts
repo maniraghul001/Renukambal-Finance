@@ -4,11 +4,13 @@ import {
   BRAND_NAME_TAMIL,
   buildWhatsAppReminderUrl,
   calculateAggregateTotals,
+  calculateCollectionPercent,
   calculateEntrySummary,
   carryForwardCycle,
   createEmptySlots,
   deriveLoanStatus,
   extractAreaTown,
+  formatShortIndianDate,
   sortLedgerRows,
   syncSubsequentCycles,
 } from './calculations';
@@ -279,5 +281,29 @@ describe('CSV & Branded Backup Export', () => {
     const decoded = decodeURIComponent(waUrl!);
     expect(decoded).toContain(BRAND_NAME_TAMIL);
     expect(decoded).toContain('KL-101');
+  });
+
+  it('formats slot dates in Indian DD/MM format and computes collection % against total loan amount', () => {
+    expect(formatShortIndianDate('2026-12-02')).toBe('02/12');
+    expect(formatShortIndianDate('2026-01-09')).toBe('09/01');
+    expect(formatShortIndianDate(undefined)).toBe('');
+
+    // Total Collected ₹56,500 / Total Loan Amount ₹2,60,000 = 21.73% => 22%
+    expect(calculateCollectionPercent(56500, 260000, 184000)).toBe(22);
+    expect(calculateCollectionPercent(0, 260000, 184000)).toBe(0);
+    expect(calculateCollectionPercent(300000, 260000, 184000)).toBe(100);
+
+    // Ensure accounts with remainingBalance > 0 are NEVER marked settled ('Done')
+    const db = createSampleDatabase();
+    const baseLoan = db.loans[0];
+    const partialSlots = createEmptySlots();
+    partialSlots[0] = { slotNumber: 1, amount: 29999, status: 'paid' };
+    const partialSummary = calculateEntrySummary({
+      openingBalance: 30000,
+      slots: partialSlots,
+    });
+    expect(partialSummary.remainingBalance).toBe(1);
+    expect(partialSummary.isSettled).toBe(false);
+    expect(deriveLoanStatus(baseLoan, partialSummary, new Date(2026, 11, 8))).not.toBe('settled');
   });
 });

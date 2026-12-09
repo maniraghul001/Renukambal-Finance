@@ -2,6 +2,7 @@ import { AlertTriangle, Download, MapPin, Phone, Printer } from 'lucide-react';
 import { CollectionCycle } from '../types/ledger';
 import {
   AggregateTotals,
+  calculateCollectionPercent,
   extractAreaTown,
   formatDisplayDate,
   formatINR,
@@ -27,10 +28,11 @@ export function ReportsView({
   onPrint,
   onSelectBorrower,
 }: ReportsViewProps) {
-  const collectionPercent =
-    totals.totalOpening > 0
-      ? Math.min(100, Math.round((totals.totalCollected / totals.totalOpening) * 100))
-      : 0;
+  const collectionPercent = calculateCollectionPercent(
+    totals.totalCollected,
+    totals.totalPrincipal,
+    totals.totalOpening
+  );
 
   const areaSummaries = (() => {
     const map = new Map<

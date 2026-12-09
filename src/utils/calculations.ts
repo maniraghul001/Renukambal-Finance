@@ -482,6 +482,23 @@ export function formatDisplayDate(isoDate: string): string {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
+export function formatShortIndianDate(isoDate?: string): string {
+  if (!isoDate) return '';
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return isoDate;
+  return `${match[3]}/${match[2]}`;
+}
+
+export function calculateCollectionPercent(
+  totalCollected: number,
+  totalLoanAmount: number,
+  fallbackOpening: number = 0
+): number {
+  const denom = totalLoanAmount > 0 ? totalLoanAmount : fallbackOpening;
+  if (denom <= 0) return 0;
+  return Math.min(100, Math.round((Math.max(0, totalCollected) / denom) * 100));
+}
+
 export function getCycleDisplayTitle(cycle: CollectionCycle): string {
   return `${cycle.kizhamai} • ${cycle.maatham} ${cycle.varudam}`;
 }

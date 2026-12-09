@@ -13,6 +13,7 @@ import {
   formatDisplayDate,
   formatINR,
   formatNumberIN,
+  formatShortIndianDate,
   SortDirection,
   SortKey,
 } from '../utils/calculations';
@@ -244,7 +245,7 @@ export function LedgerTableDesktop({
                     </span>
                     {slot.date && (
                       <span className="mt-0.5 text-[9px] font-medium text-[#7D580C]">
-                        {slot.date.slice(5).replace('-', '/')}
+                        {formatShortIndianDate(slot.date)}
                       </span>
                     )}
                   </>
