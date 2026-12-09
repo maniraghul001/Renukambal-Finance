@@ -20,6 +20,12 @@ import {
   generateCycleCSV,
   parseImportedDatabase,
 } from './exportUtils';
+import {
+  loginWithCredentials,
+  logoutAuthSession,
+  normalizeUsernameToEmail,
+} from '../services/authService';
+import { AUTH_CONFIG } from '../config/authConfig';
 import { matchesLoanQuery, transliterateTamilToLatin } from './tamilSearch';
 
 describe('15-Slot Tamil Ledger Calculations', () => {
@@ -341,5 +347,28 @@ describe('CSV & Branded Backup Export', () => {
     expect(partialSummary.remainingBalance).toBe(1);
     expect(partialSummary.isSettled).toBe(false);
     expect(deriveLoanStatus(baseLoan, partialSummary, new Date(2026, 11, 8))).not.toBe('settled');
+  });
+});
+
+describe('Admin Login & Username-to-Email Auth Logic', () => {
+  it('appends @renukambal.local when username lacks @ and preserves full emails', () => {
+    expect(normalizeUsernameToEmail('admin')).toBe('admin@renukambal.local');
+    expect(normalizeUsernameToEmail('  Admin  ')).toBe('admin@renukambal.local');
+    expect(normalizeUsernameToEmail('owner@renukambal.com')).toBe('owner@renukambal.com');
+    expect(normalizeUsernameToEmail('')).toBe('');
+  });
+
+  it('authenticates valid local fallback credentials and rejects invalid ones with Tamil error', async () => {
+    const failResult = await loginWithCredentials('admin', 'wrongpass');
+    expect(failResult.ok).toBe(false);
+    expect(failResult.error).toBe(AUTH_CONFIG.errorMessageTamil);
+
+    const okResult = await loginWithCredentials('admin', 'admin123');
+    expect(okResult.ok).toBe(true);
+    expect(okResult.session?.username).toBe('admin');
+    expect(okResult.session?.email).toBe('admin@renukambal.local');
+    expect(okResult.session?.mode).toBe('local');
+
+    await logoutAuthSession();
   });
 });

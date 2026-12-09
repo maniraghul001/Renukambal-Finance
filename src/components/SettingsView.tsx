@@ -2,6 +2,7 @@ import {
   ArrowRightCircle,
   CheckCircle2,
   FileJson,
+  LogOut,
   RotateCcw,
   Smartphone,
   Upload,
@@ -13,11 +14,13 @@ interface SettingsViewProps {
   totalCycles: number;
   canInstallPwa: boolean;
   isStandalone: boolean;
+  adminUsername?: string;
   onInstallPwa: () => void;
   onExportJSON: () => void;
   onTriggerImportJSON: () => void;
   onOpenCarryForward: () => void;
   onResetSampleData: () => void;
+  onLogout?: () => void;
 }
 
 export function SettingsView({
@@ -25,11 +28,13 @@ export function SettingsView({
   totalCycles,
   canInstallPwa,
   isStandalone,
+  adminUsername,
   onInstallPwa,
   onExportJSON,
   onTriggerImportJSON,
   onOpenCarryForward,
   onResetSampleData,
+  onLogout,
 }: SettingsViewProps) {
   return (
     <section aria-label="அமைப்புகள் மற்றும் காப்புப் பிரதி" className="space-y-4">
@@ -133,6 +138,21 @@ export function SettingsView({
             <span>மாதிரி தமிழ் கடன் தரவை மீட்டமை</span>
           </span>
         </button>
+
+        {onLogout && (
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex w-full items-center justify-between rounded-xl border border-[#C9972C] bg-[#5B1424] px-4 py-3 text-left text-xs font-extrabold text-white transition hover:bg-[#430E1A]"
+          >
+            <span className="flex items-center gap-2">
+              <LogOut className="h-4 w-4 text-[#E5C77D]" />
+              <span>
+                வெளியேறு{adminUsername ? ` (${adminUsername})` : ''}
+              </span>
+            </span>
+          </button>
+        )}
       </div>
     </section>
   );

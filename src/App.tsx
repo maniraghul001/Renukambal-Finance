@@ -9,6 +9,7 @@ import {
   Landmark,
   Layers,
   LayoutGrid,
+  LogOut,
   MapPin,
   Plus,
   Printer,
@@ -66,11 +67,19 @@ import { CycleHeaderBar } from './components/CycleHeaderBar';
 import { LedgerCardsMobile } from './components/LedgerCardsMobile';
 import { LedgerRowData, LedgerTableDesktop } from './components/LedgerTableDesktop';
 import { LoanFormModal } from './components/LoanFormModal';
+import { LoginPage } from './components/LoginPage';
 import { QuickCollectionModal } from './components/QuickCollectionModal';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { SlotQuickModal } from './components/SlotQuickModal';
 import { SummaryCards } from './components/SummaryCards';
+import { isSupabaseConfigured, supabase } from './lib/supabaseClient';
+import {
+  AuthSession,
+  loadInitialAuthSessionSync,
+  logoutAuthSession,
+  restoreAuthSession,
+} from './services/authService';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -94,6 +103,75 @@ interface ToastState {
 }
 
 export function App() {
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
+    loadInitialAuthSessionSync()
+  );
+  const [authChecking, setAuthChecking] = useState<boolean>(
+    () => isSupabaseConfigured
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    restoreAuthSession().then((restored) => {
+      if (mounted) {
+        setAuthSession(restored);
+        setAuthChecking(false);
+      }
+    });
+
+    const subscription =
+      isSupabaseConfigured && supabase
+        ? supabase.auth.onAuthStateChange((_event, session) => {
+            if (!mounted) return;
+            if (!session?.user) {
+              setAuthSession(null);
+            } else {
+              void restoreAuthSession().then((restored) => {
+                if (mounted) setAuthSession(restored);
+              });
+            }
+          }).data.subscription
+        : null;
+
+    return () => {
+      mounted = false;
+      subscription?.unsubscribe();
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    await logoutAuthSession();
+    setAuthSession(null);
+  };
+
+  if (authChecking && !authSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4 text-sm font-bold text-[#5B1424]">
+        சரிபார்க்கப்படுகிறது...
+      </div>
+    );
+  }
+
+  if (!authSession) {
+    return <LoginPage onLoginSuccess={(session) => setAuthSession(session)} />;
+  }
+
+  return (
+    <LedgerDashboard
+      authSession={authSession}
+      onLogout={() => {
+        void handleLogout();
+      }}
+    />
+  );
+}
+
+interface LedgerDashboardProps {
+  authSession: AuthSession;
+  onLogout: () => void;
+}
+
+function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
   const [db, setDb] = useState<LedgerDatabase>(() => loadInitialDatabaseSync());
   const [collectionType, setCollectionType] = useState<CollectionType>('weekly');
   const [searchQuery, setSearchQuery] = useState('');
@@ -752,6 +830,16 @@ export function App() {
               <Plus className="h-4 w-4 stroke-[2.5]" />
               <span>புதிய கடன்</span>
             </button>
+
+            <button
+              type="button"
+              onClick={onLogout}
+              title={`வெளியேறு (${authSession.username})`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5C77D]/60 bg-[#430E1A] px-3 py-2 text-xs font-extrabold text-[#F5D88E] shadow-xs transition hover:border-[#C9972C] hover:bg-[#350A14] hover:text-white active:scale-[0.99]"
+            >
+              <LogOut className="h-3.5 w-3.5 text-[#C9972C]" />
+              <span>வெளியேறு</span>
+            </button>
           </div>
         </div>
       </header>
@@ -894,11 +982,13 @@ export function App() {
               totalCycles={db.cycles.length}
               canInstallPwa={Boolean(deferredInstallPrompt)}
               isStandalone={isStandalone}
+              adminUsername={authSession.username}
               onInstallPwa={handleInstallPwa}
               onExportJSON={() => exportDatabaseToJSON(db, collectionType)}
               onTriggerImportJSON={() => fileInputRef.current?.click()}
               onOpenCarryForward={() => setShowCarryForward(true)}
               onResetSampleData={handleResetSampleData}
+              onLogout={onLogout}
             />
           </div>
         ) : (
