@@ -14,6 +14,7 @@ interface SettingsViewProps {
   totalCycles: number;
   canInstallPwa: boolean;
   isStandalone: boolean;
+  isCloudSynced?: boolean;
   adminUsername?: string;
   onInstallPwa: () => void;
   onExportJSON: () => void;
@@ -28,6 +29,7 @@ export function SettingsView({
   totalCycles,
   canInstallPwa,
   isStandalone,
+  isCloudSynced,
   adminUsername,
   onInstallPwa,
   onExportJSON,
@@ -54,7 +56,9 @@ export function SettingsView({
             <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#E5C77D] bg-[#FFF9EB] px-2.5 py-0.5 text-[11px] font-bold text-[#7D580C]">
               <CheckCircle2 className="h-3.5 w-3.5 text-[#C9972C]" />
               <span>
-                {isStandalone
+                {isCloudSynced
+                  ? 'Supabase மேகக்கணி ஒத்திசைவு செயலில் உள்ளது'
+                  : isStandalone
                   ? 'செயலி முறையில் இயங்குகிறது (Standalone)'
                   : 'ஆஃப்லைன் சேமிப்பு செயலில் உள்ளது'}
               </span>

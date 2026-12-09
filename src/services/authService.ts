@@ -2,6 +2,7 @@ import { AUTH_CONFIG } from '../config/authConfig';
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 
 export interface AuthSession {
+  userId?: string;
   username: string;
   email: string;
   mode: 'supabase' | 'local';
@@ -45,6 +46,7 @@ function readLocalAuthSession(): AuthSession | null {
       return null;
     }
     return {
+      userId: typeof parsed.userId === 'string' ? parsed.userId : undefined,
       username: parsed.username,
       email: parsed.email,
       mode: parsed.mode === 'supabase' ? 'supabase' : 'local',
@@ -90,6 +92,7 @@ export async function restoreAuthSession(): Promise<AuthSession | null> {
       }
       const email = data.session.user.email ?? '';
       const session: AuthSession = {
+        userId: data.session.user.id,
         username: extractDisplayUsername(email),
         email,
         mode: 'supabase',
@@ -132,6 +135,7 @@ export async function loginWithCredentials(
 
       const resolvedEmail = data.user.email ?? email;
       const session: AuthSession = {
+        userId: data.user.id,
         username: extractDisplayUsername(resolvedEmail),
         email: resolvedEmail,
         mode: 'supabase',
@@ -145,6 +149,21 @@ export async function loginWithCredentials(
         error: AUTH_CONFIG.errorMessageTamil,
       };
     }
+  }
+
+  return loginWithLocalFallback(usernameInput, passwordInput);
+}
+
+export function loginWithLocalFallback(
+  usernameInput: string,
+  passwordInput: string
+): LoginResult {
+  const email = normalizeUsernameToEmail(usernameInput);
+  if (!email || !passwordInput) {
+    return {
+      ok: false,
+      error: AUTH_CONFIG.errorMessageTamil,
+    };
   }
 
   // Local fallback authentication when Supabase environment keys are not configured

@@ -21,7 +21,7 @@ import {
   parseImportedDatabase,
 } from './exportUtils';
 import {
-  loginWithCredentials,
+  loginWithLocalFallback,
   logoutAuthSession,
   normalizeUsernameToEmail,
 } from '../services/authService';
@@ -359,11 +359,11 @@ describe('Admin Login & Username-to-Email Auth Logic', () => {
   });
 
   it('authenticates valid local fallback credentials and rejects invalid ones with Tamil error', async () => {
-    const failResult = await loginWithCredentials('admin', 'wrongpass');
+    const failResult = loginWithLocalFallback('admin', 'wrongpass');
     expect(failResult.ok).toBe(false);
     expect(failResult.error).toBe(AUTH_CONFIG.errorMessageTamil);
 
-    const okResult = await loginWithCredentials('admin', 'admin123');
+    const okResult = loginWithLocalFallback('admin', 'admin123');
     expect(okResult.ok).toBe(true);
     expect(okResult.session?.username).toBe('admin');
     expect(okResult.session?.email).toBe('admin@renukambal.local');

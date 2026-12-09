@@ -29,6 +29,10 @@ import {
   saveLedgerDatabase,
 } from './storage/ledgerStorage';
 import {
+  loadLedgerFromSupabase,
+  pushLedgerToSupabase,
+} from './storage/supabaseSync';
+import {
   CollectionCycle,
   CollectionSlot,
   CollectionType,
@@ -231,15 +235,25 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
 
   useEffect(() => {
     let mounted = true;
-    loadLedgerDatabase().then((loaded) => {
-      if (mounted) {
-        setDb(loaded);
+    loadLedgerDatabase().then(async (localLoaded) => {
+      if (!mounted) return;
+      setDb(localLoaded);
+
+      if (authSession.mode === 'supabase' && authSession.userId) {
+        const remoteDb = await loadLedgerFromSupabase(authSession.userId);
+        if (!mounted) return;
+        if (remoteDb) {
+          setDb(remoteDb);
+          void saveLedgerDatabase(remoteDb);
+        } else {
+          void pushLedgerToSupabase(authSession.userId, localLoaded);
+        }
       }
     });
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [authSession.mode, authSession.userId]);
 
   const showToast = (message: string, undoDb?: LedgerDatabase) => {
     setToast({ message, undoDb });
@@ -259,6 +273,9 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
     setDb((prev) => {
       const next = updater(prev);
       void saveLedgerDatabase(next);
+      if (authSession.mode === 'supabase' && authSession.userId) {
+        void pushLedgerToSupabase(authSession.userId, next);
+      }
       if (toastMessage) {
         showToast(toastMessage, enableUndo ? prev : undefined);
       }
@@ -271,6 +288,9 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
     const restored = toast.undoDb;
     setDb(restored);
     void saveLedgerDatabase(restored);
+    if (authSession.mode === 'supabase' && authSession.userId) {
+      void pushLedgerToSupabase(authSession.userId, restored);
+    }
     setToast({ message: 'மாற்றம் செயல்தவிர்க்கப்பட்டது' });
   };
 
@@ -982,6 +1002,7 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
               totalCycles={db.cycles.length}
               canInstallPwa={Boolean(deferredInstallPrompt)}
               isStandalone={isStandalone}
+              isCloudSynced={authSession.mode === 'supabase'}
               adminUsername={authSession.username}
               onInstallPwa={handleInstallPwa}
               onExportJSON={() => exportDatabaseToJSON(db, collectionType)}
