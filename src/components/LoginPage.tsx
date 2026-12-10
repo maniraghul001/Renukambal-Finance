@@ -121,7 +121,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
                     setEmail(e.target.value);
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  placeholder="Ajith27698@gmail.com"
+                  placeholder="மின்னஞ்சல் முகவரியை உள்ளிடவும்"
                   className="w-full rounded-xl border border-[#D8CBBF] bg-[#FAF7F2]/60 py-2.5 pr-3.5 pl-10 text-sm font-semibold text-[#1F1718] placeholder:text-[#9A8C8D] focus:border-[#5B1424] focus:bg-white focus:ring-2 focus:ring-[#C9972C]/35 focus:outline-none"
                 />
               </div>
@@ -146,7 +146,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
                     setPassword(e.target.value);
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  placeholder="••••••••"
+                  placeholder="கடவுச்சொல்லை உள்ளிடவும்"
                   className="w-full rounded-xl border border-[#D8CBBF] bg-[#FAF7F2]/60 py-2.5 pr-11 pl-10 text-sm font-semibold text-[#1F1718] placeholder:text-[#9A8C8D] focus:border-[#5B1424] focus:bg-white focus:ring-2 focus:ring-[#C9972C]/35 focus:outline-none"
                 />
                 <button
