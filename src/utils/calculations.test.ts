@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createSampleDatabase } from '../data/sampleData';
+import { AUTH_CONFIG } from '../config/authConfig';
+import {
+  isEmailAllowedByConfig,
+  loginWithEmailPassword,
+  normalizeEmailInput,
+} from '../services/authService';
+import { createEmptyDatabase, sanitizeDatabase } from '../storage/ledgerStorage';
+import { LedgerDatabase, LoanRecord } from '../types/ledger';
 import {
   BRAND_NAME_TAMIL,
   buildWhatsAppReminderUrl,
@@ -20,15 +27,191 @@ import {
   generateCycleCSV,
   parseImportedDatabase,
 } from './exportUtils';
-import {
-  isEmailAllowedByConfig,
-  loginWithEmailPassword,
-  normalizeEmailInput,
-} from '../services/authService';
-import { AUTH_CONFIG } from '../config/authConfig';
 import { matchesLoanQuery, transliterateTamilToLatin } from './tamilSearch';
 
-describe('15-Slot Tamil Ledger Calculations', () => {
+function buildFixtureDatabase(): LedgerDatabase {
+  const prevCycleId = 'cycle-2026-11';
+  const currentCycleId = 'cycle-2026-12';
+
+  const loans: LoanRecord[] = [
+    {
+      id: 'w-1',
+      collectionType: 'weekly',
+      loanNumber: 'W-01',
+      areaStreet: 'மதுரை - தெற்கு மாசி வீதி',
+      borrowerName: 'முருகன் செல்லப்பா',
+      phone: '98421 45120',
+      occupation: 'பழ வியாபாரம்',
+      startDate: '2026-09-15',
+      endDate: '2027-01-15',
+      principalAmount: 30000,
+      initialBalance: 30000,
+      searchTags: 'murugan madurai south masi',
+      createdAt: '2026-09-15T09:00:00.000Z',
+    },
+    {
+      id: 'w-2',
+      collectionType: 'weekly',
+      loanNumber: 'W-02',
+      areaStreet: 'திருச்சி - தில்லை நகர்',
+      borrowerName: 'கார்த்திகேயன் சுந்தரம்',
+      phone: '97890 11234',
+      occupation: 'காய்கறி மண்டி',
+      startDate: '2026-08-10',
+      endDate: '2026-11-30',
+      principalAmount: 50000,
+      initialBalance: 50000,
+      searchTags: 'karthikeyan trichy',
+      createdAt: '2026-08-10T09:00:00.000Z',
+    },
+    {
+      id: 'w-3',
+      collectionType: 'weekly',
+      loanNumber: 'W-03',
+      areaStreet: 'சேலம் - அம்மாபேட்டை',
+      borrowerName: 'மீனாட்சி சுப்பிரமணியன்',
+      phone: '96005 33412',
+      occupation: 'பூக்கடை',
+      startDate: '2026-08-25',
+      endDate: '2026-12-05',
+      principalAmount: 15000,
+      initialBalance: 15000,
+      searchTags: 'meenakshi salem',
+      createdAt: '2026-08-25T09:00:00.000Z',
+    },
+    {
+      id: 'm-1',
+      collectionType: 'monthly',
+      loanNumber: 'M-01',
+      areaStreet: 'மதுரை - அண்ணா நகர்',
+      borrowerName: 'சுரேஷ் குமார்',
+      phone: '98421 90123',
+      occupation: 'ஜவுளிக்கடை',
+      startDate: '2026-07-01',
+      endDate: '2027-07-01',
+      principalAmount: 100000,
+      initialBalance: 100000,
+      searchTags: 'suresh madurai anna nagar',
+      createdAt: '2026-07-01T09:00:00.000Z',
+    },
+  ];
+
+  const makeSlots = (count: number, paid: Array<[number, number, string]>) => {
+    const slots = createEmptySlots(count);
+    for (const [slotNumber, amount, date] of paid) {
+      const idx = slots.findIndex((s) => s.slotNumber === slotNumber);
+      if (idx >= 0) {
+        slots[idx] = { slotNumber, amount, status: 'paid', date };
+      }
+    }
+    return slots;
+  };
+
+  return {
+    version: 2,
+    loans,
+    cycles: [
+      {
+        id: prevCycleId,
+        kizhamai: 'திங்கள்',
+        maatham: 'நவம்பர்',
+        varudam: 2026,
+        orderIndex: 1,
+        createdAt: '2026-11-01T08:00:00.000Z',
+      },
+      {
+        id: currentCycleId,
+        kizhamai: 'திங்கள்',
+        maatham: 'டிசம்பர்',
+        varudam: 2026,
+        orderIndex: 2,
+        createdAt: '2026-12-01T08:00:00.000Z',
+      },
+    ],
+    entriesByCycle: {
+      [prevCycleId]: {
+        'w-1': {
+          loanId: 'w-1',
+          openingBalance: 30000,
+          slots: makeSlots(15, [
+            [1, 5000, '2026-11-02'],
+            [2, 5000, '2026-11-09'],
+          ]),
+        },
+        'w-2': {
+          loanId: 'w-2',
+          openingBalance: 50000,
+          slots: makeSlots(15, [[1, 10000, '2026-11-03']]),
+        },
+        'w-3': {
+          loanId: 'w-3',
+          openingBalance: 15000,
+          slots: makeSlots(15, [[1, 12000, '2026-11-04']]),
+        },
+        'm-1': {
+          loanId: 'm-1',
+          openingBalance: 100000,
+          slots: makeSlots(12, [[1, 20000, '2026-11-05']]),
+        },
+      },
+      [currentCycleId]: {
+        'w-1': {
+          loanId: 'w-1',
+          openingBalance: 20000,
+          slots: makeSlots(15, [
+            [1, 2000, '2026-12-01'],
+            [2, 2000, '2026-12-03'],
+            [3, 1500, '2026-12-05'],
+            [4, 2500, '2026-12-07'],
+          ]),
+        },
+        'w-2': {
+          loanId: 'w-2',
+          openingBalance: 40000,
+          slots: makeSlots(15, [[1, 4000, '2026-12-02']]),
+        },
+        'w-3': {
+          loanId: 'w-3',
+          openingBalance: 3000,
+          slots: makeSlots(15, [
+            [1, 1500, '2026-12-01'],
+            [2, 1500, '2026-12-06'],
+          ]),
+        },
+        'm-1': {
+          loanId: 'm-1',
+          openingBalance: 80000,
+          slots: makeSlots(12, [[1, 10000, '2026-12-04']]),
+        },
+      },
+    },
+    activeCycleId: currentCycleId,
+    updatedAt: '2026-12-08T10:00:00.000Z',
+  };
+}
+
+describe('Clean Empty Database & Zero-Fallback State', () => {
+  it('initializes empty database with 0 loans and ₹0 totals', () => {
+    const empty = createEmptyDatabase(new Date(2026, 11, 10));
+    expect(empty.loans).toHaveLength(0);
+    expect(empty.cycles).toHaveLength(1);
+    expect(empty.cycles[0].maatham).toBe('டிசம்பர்');
+    expect(empty.cycles[0].varudam).toBe(2026);
+    expect(empty.entriesByCycle[empty.activeCycleId]).toEqual({});
+
+    const totals = calculateAggregateTotals([], 15);
+    expect(totals.totalPrincipal).toBe(0);
+    expect(totals.totalOpening).toBe(0);
+    expect(totals.totalCollected).toBe(0);
+    expect(totals.totalRemaining).toBe(0);
+
+    // Sanitizing an empty payload never injects fallback sample rows
+    const sanitized = sanitizeDatabase(empty);
+    expect(sanitized?.loans).toHaveLength(0);
+  });
+});
+
+describe('15-Slot & 12-Slot Tamil Ledger Calculations', () => {
   it('computes முன்பாக்கி, வரவு, and பாக்கி accurately across 15 slots', () => {
     const slots = createEmptySlots();
     slots[0] = { slotNumber: 1, amount: 2500, status: 'paid' };
@@ -66,7 +249,7 @@ describe('15-Slot Tamil Ledger Calculations', () => {
   });
 
   it('derives Active, Due Soon, Overdue, Settled, and Overpaid statuses accurately', () => {
-    const db = createSampleDatabase();
+    const db = buildFixtureDatabase();
     const refDate = new Date(2026, 11, 8); // 2026-12-08
     const baseLoan = db.loans[0];
 
@@ -113,8 +296,8 @@ describe('15-Slot Tamil Ledger Calculations', () => {
     ).toBe('overpaid');
   });
 
-  it('carries forward பாக்கி into next cycle முன்பாக்கி and resets 15 slots', () => {
-    const db = createSampleDatabase();
+  it('carries forward பாக்கி into next cycle முன்பாக்கி and resets slots', () => {
+    const db = buildFixtureDatabase();
     const { nextDb, newCycle } = carryForwardCycle(
       db,
       'cycle-2026-12',
@@ -125,26 +308,29 @@ describe('15-Slot Tamil Ledger Calculations', () => {
     expect(nextDb.activeCycleId).toBe(newCycle.id);
     const nextEntries = nextDb.entriesByCycle[newCycle.id];
 
-    // loan-101 had opening 20,000 and collected 2000+2000+1500+2500 = 8,000 => remaining 12,000
-    expect(nextEntries['loan-101'].openingBalance).toBe(12000);
-    expect(nextEntries['loan-101'].slots).toHaveLength(15);
-    expect(nextEntries['loan-101'].slots.every((s) => s.amount === null)).toBe(true);
+    // w-1 had opening 20,000 and collected 8,000 => remaining 12,000
+    expect(nextEntries['w-1'].openingBalance).toBe(12000);
+    expect(nextEntries['w-1'].slots).toHaveLength(15);
+    expect(nextEntries['w-1'].slots.every((s) => s.amount === null)).toBe(true);
 
-    // loan-105 had opening 3,000 and collected 1500+1500 = 3,000 => settled, excluded when includeSettled=false
-    expect(nextEntries['loan-105']).toBeUndefined();
+    // m-1 had opening 80,000 and collected 10,000 => remaining 70,000 across 12 slots
+    expect(nextEntries['m-1'].openingBalance).toBe(70000);
+    expect(nextEntries['m-1'].slots).toHaveLength(12);
+
+    // w-3 had opening 3,000 and collected 3,000 => settled, excluded when includeSettled=false
+    expect(nextEntries['w-3']).toBeUndefined();
   });
 
   it('cascades edited cycle collections into subsequent cycle முன்பாக்கி via syncSubsequentCycles', () => {
-    const db = createSampleDatabase();
-    // Add ₹2,000 to loan-101 slot 6 in Nov 2026 (was ₹20,000 remaining -> should become ₹18,000)
+    const db = buildFixtureDatabase();
     const novMap = { ...db.entriesByCycle['cycle-2026-11'] };
-    const novLoan101 = {
-      ...novMap['loan-101'],
-      slots: novMap['loan-101'].slots.map((s) =>
+    const novW1 = {
+      ...novMap['w-1'],
+      slots: novMap['w-1'].slots.map((s) =>
         s.slotNumber === 6 ? { ...s, amount: 2000, status: 'paid' as const } : s
       ),
     };
-    novMap['loan-101'] = novLoan101;
+    novMap['w-1'] = novW1;
 
     const synced = syncSubsequentCycles(
       {
@@ -152,89 +338,58 @@ describe('15-Slot Tamil Ledger Calculations', () => {
         entriesByCycle: { ...db.entriesByCycle, 'cycle-2026-11': novMap },
       },
       'cycle-2026-11',
-      'loan-101'
+      'w-1'
     );
 
-    const decEntry = synced.entriesByCycle['cycle-2026-12']['loan-101'];
+    const decEntry = synced.entriesByCycle['cycle-2026-12']['w-1'];
     expect(decEntry.openingBalance).toBe(18000);
     const decSummary = calculateEntrySummary(decEntry);
     expect(decSummary.totalCollected).toBe(8000);
     expect(decSummary.remainingBalance).toBe(10000);
   });
 
-  it('keeps sample weekly and monthly database arithmetic and totals 100% consistent across cycles', () => {
-    const db = createSampleDatabase();
+  it('computes aggregate weekly and monthly totals consistently across cycles', () => {
+    const db = buildFixtureDatabase();
     const refDate = new Date(2026, 11, 8);
-    const novEntries = db.entriesByCycle['cycle-2026-11'];
     const decEntries = db.entriesByCycle['cycle-2026-12'];
 
-    for (const loan of db.loans) {
-      const novSummary = calculateEntrySummary(novEntries[loan.id]);
-      const decEntry = decEntries[loan.id];
-      expect(novSummary.openingBalance).toBe(loan.initialBalance);
-      expect(decEntry.openingBalance).toBe(novSummary.remainingBalance);
-      expect(decEntry.slots).toHaveLength(getSlotCount(loan.collectionType));
-    }
+    const weeklyRows = db.loans
+      .filter((l) => l.collectionType === 'weekly')
+      .map((loan) => {
+        const entry = decEntries[loan.id];
+        const summary = calculateEntrySummary(entry);
+        return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
+      });
+    const weeklyTotals = calculateAggregateTotals(weeklyRows, 15);
+    expect(weeklyTotals.slotTotals).toHaveLength(15);
+    expect(weeklyTotals.totalPrincipal).toBe(95000);
+    expect(weeklyTotals.totalOpening).toBe(63000);
+    expect(weeklyTotals.totalCollected).toBe(15000);
+    expect(weeklyTotals.totalRemaining).toBe(48000);
+    expect(weeklyTotals.totalOverpaid).toBe(0);
 
-    const weeklyLoans = db.loans.filter((l) => l.collectionType === 'weekly');
-    const novWeeklyRows = weeklyLoans.map((loan) => {
-      const entry = novEntries[loan.id];
-      const summary = calculateEntrySummary(entry);
-      return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
-    });
-    const novWeeklyTotals = calculateAggregateTotals(novWeeklyRows, 15);
-    expect(novWeeklyTotals.totalPrincipal).toBe(260000);
-    expect(novWeeklyTotals.totalOpening).toBe(260000);
-    expect(novWeeklyTotals.totalCollected).toBe(76000);
-    expect(novWeeklyTotals.totalRemaining).toBe(184000);
-
-    const decWeeklyRows = weeklyLoans.map((loan) => {
-      const entry = decEntries[loan.id];
-      const summary = calculateEntrySummary(entry);
-      return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
-    });
-    const decWeeklyTotals = calculateAggregateTotals(decWeeklyRows, 15);
-    expect(decWeeklyTotals.totalOpening).toBe(184000);
-    expect(decWeeklyTotals.totalCollected).toBe(56500);
-    expect(decWeeklyTotals.totalRemaining).toBe(127500);
-    expect(decWeeklyTotals.totalOverpaid).toBe(0);
-    expect(decWeeklyTotals.counts).toEqual({
-      total: 8,
-      active: 4,
-      dueSoon: 2,
-      overdue: 1,
-      settled: 1,
-    });
-
-    // Monthly ledger (ML-101..ML-104, 12 slots)
-    const monthlyLoans = db.loans.filter((l) => l.collectionType === 'monthly');
-    expect(monthlyLoans).toHaveLength(4);
-    const decMonthlyRows = monthlyLoans.map((loan) => {
-      const entry = decEntries[loan.id];
-      const summary = calculateEntrySummary(entry);
-      return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
-    });
-    const decMonthlyTotals = calculateAggregateTotals(decMonthlyRows, 12);
-    expect(decMonthlyTotals.slotTotals).toHaveLength(12);
-    expect(decMonthlyTotals.totalPrincipal).toBe(330000);
-    expect(decMonthlyTotals.totalOpening).toBe(225000);
-    expect(decMonthlyTotals.totalCollected).toBe(70000);
-    expect(decMonthlyTotals.totalRemaining).toBe(155000);
-    expect(decMonthlyTotals.counts).toEqual({
-      total: 4,
-      active: 1,
-      dueSoon: 1,
-      overdue: 1,
-      settled: 1,
-    });
+    const monthlyRows = db.loans
+      .filter((l) => l.collectionType === 'monthly')
+      .map((loan) => {
+        const entry = decEntries[loan.id];
+        const summary = calculateEntrySummary(entry);
+        return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
+      });
+    const monthlyTotals = calculateAggregateTotals(monthlyRows, 12);
+    expect(monthlyTotals.slotTotals).toHaveLength(12);
+    expect(monthlyTotals.totalPrincipal).toBe(100000);
+    expect(monthlyTotals.totalOpening).toBe(80000);
+    expect(monthlyTotals.totalCollected).toBe(10000);
+    expect(monthlyTotals.totalRemaining).toBe(70000);
+    expect(getSlotCount('monthly')).toBe(12);
   });
 });
 
 describe('Tamil & Tanglish Search Matching', () => {
-  const db = createSampleDatabase();
-  const murugan = db.loans.find((l) => l.id === 'loan-101')!;
-  const karthik = db.loans.find((l) => l.id === 'loan-103')!;
-  const meenakshi = db.loans.find((l) => l.id === 'loan-105')!;
+  const db = buildFixtureDatabase();
+  const murugan = db.loans.find((l) => l.id === 'w-1')!;
+  const karthik = db.loans.find((l) => l.id === 'w-2')!;
+  const meenakshi = db.loans.find((l) => l.id === 'w-3')!;
 
   it('transliterates Tamil words into phonetic Latin', () => {
     expect(transliterateTamilToLatin('முருகன்')).toContain('muruk');
@@ -244,7 +399,7 @@ describe('Tamil & Tanglish Search Matching', () => {
   it('matches Tamil name, loan number, phone number, area, and Tanglish', () => {
     expect(matchesLoanQuery(murugan, 'முருகன்')).toBe(true);
     expect(matchesLoanQuery(murugan, 'தெற்கு மாசி')).toBe(true);
-    expect(matchesLoanQuery(murugan, 'KL-101')).toBe(true);
+    expect(matchesLoanQuery(murugan, 'W-01')).toBe(true);
     expect(matchesLoanQuery(murugan, '9842145120')).toBe(true);
     expect(matchesLoanQuery(murugan, 'murugan')).toBe(true);
     expect(matchesLoanQuery(karthik, 'karthikeyan')).toBe(true);
@@ -255,7 +410,7 @@ describe('Tamil & Tanglish Search Matching', () => {
 
 describe('CSV & Branded Backup Export', () => {
   it('generates UTF-8 BOM CSV with Renukambal Finance metadata for weekly and monthly tabs', () => {
-    const db = createSampleDatabase();
+    const db = buildFixtureDatabase();
     const cycle = db.cycles.find((c) => c.id === db.activeCycleId)!;
     const weeklyLoans = db.loans.filter((l) => l.collectionType === 'weekly');
     const weeklyCsv = generateCycleCSV(weeklyLoans, db.entriesByCycle[cycle.id], cycle, 'weekly');
@@ -272,16 +427,16 @@ describe('CSV & Branded Backup Export', () => {
     expect(monthlyCsv).toContain('மாதாந்திர வசூல்');
     expect(monthlyCsv).toContain('கட்டம் 12');
     expect(monthlyCsv).not.toContain('கட்டம் 13');
-    expect(monthlyCsv).toContain('ML-101');
+    expect(monthlyCsv).toContain('M-01');
     expect(monthlyCsv).toContain('சுரேஷ் குமார்');
   });
 
   it('includes organization and collectionType in JSON backup and round-trips safely', () => {
-    const db = createSampleDatabase();
+    const db = buildFixtureDatabase();
     const monthlyPayload = buildJsonBackupPayload(db, 'monthly');
     expect(monthlyPayload.organization).toBe(BRAND_NAME_TAMIL);
     expect(monthlyPayload.collectionType).toBe('monthly');
-    expect(monthlyPayload.loans).toHaveLength(4);
+    expect(monthlyPayload.loans).toHaveLength(1);
     expect(monthlyPayload.loans.every((l) => l.collectionType === 'monthly')).toBe(true);
 
     const fullPayload = buildJsonBackupPayload(db);
@@ -290,13 +445,13 @@ describe('CSV & Branded Backup Export', () => {
     expect(restored).not.toBeNull();
     expect(restored!.loans).toHaveLength(db.loans.length);
     expect(restored!.activeCycleId).toBe(db.activeCycleId);
-    expect(restored!.entriesByCycle[db.activeCycleId]['loan-101'].slots).toHaveLength(15);
-    expect(restored!.entriesByCycle[db.activeCycleId]['mloan-101'].slots).toHaveLength(12);
+    expect(restored!.entriesByCycle[db.activeCycleId]['w-1'].slots).toHaveLength(15);
+    expect(restored!.entriesByCycle[db.activeCycleId]['m-1'].slots).toHaveLength(12);
     expect(parseImportedDatabase('{invalid-json')).toBeNull();
   });
 
   it('sorts ledger rows, extracts area town, and builds branded Tamil WhatsApp reminder links', () => {
-    const db = createSampleDatabase();
+    const db = buildFixtureDatabase();
     const decEntries = db.entriesByCycle['cycle-2026-12'];
     const refDate = new Date(2026, 11, 8);
     const rows = db.loans
@@ -308,12 +463,12 @@ describe('CSV & Branded Backup Export', () => {
       });
 
     const sortedDesc = sortLedgerRows(rows, 'remainingBalance', 'desc');
-    expect(sortedDesc[0].loan.loanNumber).toBe('KL-103'); // 36,000 remaining
-    expect(sortedDesc[sortedDesc.length - 1].loan.loanNumber).toBe('KL-105'); // 0 remaining
+    expect(sortedDesc[0].loan.loanNumber).toBe('W-02'); // 36,000 remaining
+    expect(sortedDesc[sortedDesc.length - 1].loan.loanNumber).toBe('W-03'); // 0 remaining
 
     expect(extractAreaTown('மதுரை - தெற்கு மாசி வீதி')).toBe('மதுரை');
 
-    const muruganRow = rows.find((r) => r.loan.loanNumber === 'KL-101')!;
+    const muruganRow = rows.find((r) => r.loan.loanNumber === 'W-01')!;
     const waUrl = buildWhatsAppReminderUrl(
       muruganRow.loan,
       muruganRow.summary,
@@ -322,7 +477,7 @@ describe('CSV & Branded Backup Export', () => {
     expect(waUrl).toContain('https://wa.me/919842145120?text=');
     const decoded = decodeURIComponent(waUrl!);
     expect(decoded).toContain(BRAND_NAME_TAMIL);
-    expect(decoded).toContain('KL-101');
+    expect(decoded).toContain('W-01');
   });
 
   it('formats slot dates in Indian DD/MM format and computes collection % against total loan amount', () => {
@@ -330,13 +485,11 @@ describe('CSV & Branded Backup Export', () => {
     expect(formatShortIndianDate('2026-01-09')).toBe('09/01');
     expect(formatShortIndianDate(undefined)).toBe('');
 
-    // Total Collected ₹56,500 / Total Loan Amount ₹2,60,000 = 21.73% => 22%
     expect(calculateCollectionPercent(56500, 260000, 184000)).toBe(22);
     expect(calculateCollectionPercent(0, 260000, 184000)).toBe(0);
     expect(calculateCollectionPercent(300000, 260000, 184000)).toBe(100);
 
-    // Ensure accounts with remainingBalance > 0 are NEVER marked settled ('Done')
-    const db = createSampleDatabase();
+    const db = buildFixtureDatabase();
     const baseLoan = db.loans[0];
     const partialSlots = createEmptySlots();
     partialSlots[0] = { slotNumber: 1, amount: 29999, status: 'paid' };

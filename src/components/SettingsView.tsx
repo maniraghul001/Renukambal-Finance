@@ -139,7 +139,7 @@ export function SettingsView({
         >
           <span className="flex items-center gap-2">
             <RotateCcw className="h-4 w-4" />
-            <span>மாதிரி தமிழ் கடன் தரவை மீட்டமை</span>
+            <span>அனைத்து கடன் பதிவுகளையும் அழி</span>
           </span>
         </button>
 

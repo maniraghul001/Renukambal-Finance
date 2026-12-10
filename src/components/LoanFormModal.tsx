@@ -178,7 +178,7 @@ export function LoanFormModal({
                 type="text"
                 value={loanNumber}
                 onChange={(e) => setLoanNumber(e.target.value)}
-                placeholder={effectiveType === 'monthly' ? 'ML-105' : 'KL-109'}
+                placeholder={effectiveType === 'monthly' ? 'ML-101' : 'KL-101'}
                 className="w-full rounded-lg border border-[#E8DFD5] bg-white px-3 py-2 text-sm font-bold text-[#5B1424] tabular-nums focus:border-[#5B1424] focus:outline-none"
               />
             </div>

@@ -1,12 +1,39 @@
-import { CollectionType, LedgerDatabase, LoanRecord } from '../types/ledger';
-import { createSampleDatabase } from '../data/sampleData';
-import { getSlotCount, normalizeSlots } from '../utils/calculations';
+import { CollectionCycle, CollectionType, LedgerDatabase, LoanRecord } from '../types/ledger';
+import { getSlotCount, normalizeSlots, TAMIL_MONTHS } from '../utils/calculations';
 
 const DB_NAME = 'kadan-vasool-db';
 const DB_VERSION = 1;
 const STORE_NAME = 'ledgerState';
 const DB_KEY = 'primary';
 const LS_FALLBACK_KEY = 'kadan-vasool-ledger-v1';
+
+export function createEmptyDatabase(now: Date = new Date()): LedgerDatabase {
+  const nowIso = now.toISOString();
+  const currentMonth = TAMIL_MONTHS[now.getMonth()] ?? 'ஜனவரி';
+  const currentYear = now.getFullYear();
+  const monthNumber = String(now.getMonth() + 1).padStart(2, '0');
+  const initialCycleId = `cycle-${currentYear}-${monthNumber}`;
+
+  const initialCycle: CollectionCycle = {
+    id: initialCycleId,
+    kizhamai: 'திங்கள்',
+    maatham: currentMonth,
+    varudam: currentYear,
+    orderIndex: 1,
+    createdAt: nowIso,
+  };
+
+  return {
+    version: 2,
+    loans: [],
+    cycles: [initialCycle],
+    entriesByCycle: {
+      [initialCycleId]: {},
+    },
+    activeCycleId: initialCycleId,
+    updatedAt: nowIso,
+  };
+}
 
 function openLedgerDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -61,25 +88,8 @@ export function sanitizeDatabase(raw: unknown): LedgerDatabase | null {
     }
   }
 
-  const sample = createSampleDatabase();
-  const isV1Upgrade = (candidate.version ?? 1) < 2 && migratedLoans.every((l) => l.collectionType === 'weekly');
-  let finalLoans = migratedLoans;
-  if (isV1Upgrade) {
-    const monthlySampleLoans = sample.loans.filter((l) => l.collectionType === 'monthly');
-    finalLoans = [...migratedLoans, ...monthlySampleLoans];
-    for (const cycleId of Object.keys(normalizedEntries)) {
-      const sampleCycleMap = sample.entriesByCycle[cycleId];
-      if (sampleCycleMap) {
-        for (const mLoan of monthlySampleLoans) {
-          if (sampleCycleMap[mLoan.id]) {
-            normalizedEntries[cycleId][mLoan.id] = sampleCycleMap[mLoan.id];
-          }
-        }
-      }
-    }
-  }
-
-  const cycles = candidate.cycles.length > 0 ? candidate.cycles : sample.cycles;
+  const emptyFallback = createEmptyDatabase();
+  const cycles = candidate.cycles.length > 0 ? candidate.cycles : emptyFallback.cycles;
   const activeCycleId =
     candidate.activeCycleId && cycles.some((c) => c.id === candidate.activeCycleId)
       ? candidate.activeCycleId
@@ -87,7 +97,7 @@ export function sanitizeDatabase(raw: unknown): LedgerDatabase | null {
 
   return {
     version: 2,
-    loans: finalLoans,
+    loans: migratedLoans,
     cycles,
     entriesByCycle: normalizedEntries,
     activeCycleId,
@@ -105,11 +115,11 @@ export function loadInitialDatabaseSync(): LedgerDatabase {
   } catch {
     // Ignore localStorage errors
   }
-  return createSampleDatabase();
+  return createEmptyDatabase();
 }
 
 export async function loadLedgerDatabase(): Promise<LedgerDatabase> {
-  // 1. Try IndexedDB first
+  // 1. Try IndexedDB cache first
   try {
     const db = await openLedgerDB();
     const result = await new Promise<unknown>((resolve, reject) => {
@@ -126,7 +136,7 @@ export async function loadLedgerDatabase(): Promise<LedgerDatabase> {
     // Fall back to localStorage below
   }
 
-  // 2. Fallback to localStorage
+  // 2. Fallback to localStorage cache
   try {
     const lsRaw = localStorage.getItem(LS_FALLBACK_KEY);
     if (lsRaw) {
@@ -137,10 +147,10 @@ export async function loadLedgerDatabase(): Promise<LedgerDatabase> {
     // Ignore parse errors
   }
 
-  // 3. Seed sample Tamil ledger data on first load
-  const seeded = createSampleDatabase();
-  await saveLedgerDatabase(seeded);
-  return seeded;
+  // 3. Return clean empty ledger (0 rows, ₹0 totals) when no cached data exists
+  const empty = createEmptyDatabase();
+  await saveLedgerDatabase(empty);
+  return empty;
 }
 
 export async function saveLedgerDatabase(data: LedgerDatabase): Promise<void> {

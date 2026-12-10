@@ -22,8 +22,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { createSampleDatabase } from './data/sampleData';
 import {
+  createEmptyDatabase,
   loadInitialDatabaseSync,
   loadLedgerDatabase,
   saveLedgerDatabase,
@@ -242,12 +242,9 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
       if (authSession.mode === 'supabase' && authSession.userId) {
         const remoteDb = await loadLedgerFromSupabase(authSession.userId);
         if (!mounted) return;
-        if (remoteDb) {
-          setDb(remoteDb);
-          void saveLedgerDatabase(remoteDb);
-        } else {
-          void pushLedgerToSupabase(authSession.userId, localLoaded);
-        }
+        const resolvedDb = remoteDb ?? createEmptyDatabase();
+        setDb(resolvedDb);
+        void saveLedgerDatabase(resolvedDb);
       }
     });
     return () => {
@@ -626,16 +623,16 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
 
   const handleResetSampleData = () => {
     setConfirmDialog({
-      title: 'மாதிரி தரவை மீட்டமைக்கவா?',
+      title: 'அனைத்து கடன் பதிவுகளையும் அழிக்கவா?',
       message:
-        'தற்போதுள்ள பதிவுகள் அனைத்தும் நீக்கப்பட்டு, ஆரம்ப மாதிரி தமிழ் கடன் தரவுகள் ஏற்றப்படும்.',
-      confirmLabel: 'ஆம், மீட்டமை',
+        'தற்போதுள்ள கடன் கணக்குகள் மற்றும் வசூல் பதிவுகள் அனைத்தும் நீக்கப்பட்டு, பதிவேடு காலி நிலைக்கு (₹0) மாற்றப்படும்.',
+      confirmLabel: 'ஆம், அழி',
       danger: true,
       onConfirm: () => {
-        const fresh = createSampleDatabase();
+        const fresh = createEmptyDatabase();
         commitDb(
           () => fresh,
-          'மாதிரி தமிழ் கடன் தரவுகள் மீட்டமைக்கப்பட்டன',
+          'அனைத்து கடன் பதிவுகளும் நீக்கப்பட்டன',
           true
         );
         setSearchQuery('');
@@ -835,11 +832,11 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
             <button
               type="button"
               onClick={handleResetSampleData}
-              title="மாதிரி தரவை மீட்டமை"
+              title="அனைத்து கடன் பதிவுகளையும் அழி"
               className="hidden items-center gap-1.5 rounded-lg border border-[#E5C77D]/35 bg-[#430E1A]/60 px-2.5 py-2 text-xs font-bold text-[#F2DFB5] transition hover:border-[#C9972C] hover:bg-[#430E1A] xl:inline-flex"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>மீட்டமை</span>
+              <span>தரவை அழி</span>
             </button>
 
             <button
@@ -1224,7 +1221,7 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
             </p>
             <p className="mt-1 text-xs text-[#655859]">
               {allRows.length === 0
-                ? 'புதிய கடன் சேர்க்கவும் அல்லது மாதிரி தரவை மீட்டமைக்கவும்.'
+                ? 'புதிய கடன் சேர்க்க "+ புதிய கடன்" பொத்தானை அழுத்தவும்.'
                 : 'வேறொரு பெயர், கடன் எண், ஊர் அல்லது Tanglish வார்த்தையை முயற்சிக்கவும்.'}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">

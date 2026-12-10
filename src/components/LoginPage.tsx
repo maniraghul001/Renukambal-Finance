@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   Eye,
   EyeOff,
   Landmark,
@@ -10,6 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { AUTH_CONFIG } from '../config/authConfig';
+import { isSupabaseConfigured } from '../lib/supabaseClient';
 import { AuthSession, loginWithEmailPassword } from '../services/authService';
 import { BRAND_NAME_TAMIL, BRAND_SUBTITLE_TAMIL } from '../utils/calculations';
 
@@ -90,6 +92,39 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
 
           {/* Email & Password Login Form */}
           <form onSubmit={handleSubmit} className="space-y-4 px-6 py-6">
+            {!isSupabaseConfigured && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-xl border border-[#C9972C] bg-[#FFF9EB] px-3.5 py-3 text-xs text-[#5B1424]"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#9B6E10]" />
+                <div className="space-y-1">
+                  <p className="font-extrabold">
+                    Supabase இணைப்பு அமைப்புகள் இல்லை
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-[#655859]">
+                    தொடர{' '}
+                    <code className="rounded bg-white px-1 py-0.5 font-mono text-[10px] font-bold text-[#5B1424]">
+                      .env.local
+                    </code>{' '}
+                    கோப்பில்{' '}
+                    <code className="rounded bg-white px-1 py-0.5 font-mono text-[10px] font-bold text-[#5B1424]">
+                      VITE_SUPABASE_URL
+                    </code>{' '}
+                    மற்றும்{' '}
+                    <code className="rounded bg-white px-1 py-0.5 font-mono text-[10px] font-bold text-[#5B1424]">
+                      VITE_SUPABASE_ANON_KEY
+                    </code>{' '}
+                    ஆகியவற்றை அமைக்கவும் (
+                    <code className="rounded bg-white px-1 py-0.5 font-mono text-[10px] font-bold text-[#5B1424]">
+                      .env.example
+                    </code>{' '}
+                    ஐப் பார்க்கவும்).
+                  </p>
+                </div>
+              </div>
+            )}
+
             {errorMessage && (
               <div
                 role="alert"
@@ -170,7 +205,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !isSupabaseConfigured}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#C9972C] bg-[#5B1424] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#430E1A] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <LogIn className="h-4 w-4 text-[#E5C77D]" />
