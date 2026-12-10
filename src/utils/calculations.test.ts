@@ -22,10 +22,8 @@ import {
 } from './exportUtils';
 import {
   isEmailAllowedByConfig,
+  loginWithEmailPassword,
   normalizeEmailInput,
-  sanitizeOtpDigits,
-  sendEmailOtp,
-  verifyEmailOtp,
 } from '../services/authService';
 import { AUTH_CONFIG } from '../config/authConfig';
 import { matchesLoanQuery, transliterateTamilToLatin } from './tamilSearch';
@@ -352,33 +350,32 @@ describe('CSV & Branded Backup Export', () => {
   });
 });
 
-describe('Supabase Email OTP Auth Logic', () => {
+describe('Supabase Email & Password Auth Logic', () => {
   it('validates email format and enforces VITE_ADMIN_EMAIL allowlist when configured', () => {
-    expect(normalizeEmailInput('  Admin@Renukambal.Com  ')).toBe('admin@renukambal.com');
-    expect(sanitizeOtpDigits('12a34-5678')).toBe('123456');
+    expect(normalizeEmailInput('  Ajith27698@Gmail.Com  ')).toBe('ajith27698@gmail.com');
 
     expect(isEmailAllowedByConfig('anyone@example.com', '')).toBe(true);
     expect(isEmailAllowedByConfig('bad-email', '')).toBe(false);
 
-    expect(isEmailAllowedByConfig('owner@renukambal.com', 'owner@renukambal.com')).toBe(true);
+    expect(isEmailAllowedByConfig('ajith27698@gmail.com', 'Ajith27698@gmail.com')).toBe(true);
     expect(
       isEmailAllowedByConfig(
         'manager@renukambal.com',
-        'owner@renukambal.com, manager@renukambal.com'
+        'Ajith27698@gmail.com, manager@renukambal.com'
       )
     ).toBe(true);
     expect(
-      isEmailAllowedByConfig('stranger@gmail.com', 'owner@renukambal.com')
+      isEmailAllowedByConfig('stranger@gmail.com', 'Ajith27698@gmail.com')
     ).toBe(false);
   });
 
-  it('rejects invalid email and incomplete 6-digit OTP codes with Tamil error messages', async () => {
-    const badEmailRes = await sendEmailOtp('not-an-email');
+  it('rejects invalid email and empty password with Tamil error messages', async () => {
+    const badEmailRes = await loginWithEmailPassword('not-an-email', 'secret123');
     expect(badEmailRes.ok).toBe(false);
     expect(badEmailRes.error).toBe(AUTH_CONFIG.messages.invalidEmail);
 
-    const shortOtpRes = await verifyEmailOtp('owner@renukambal.com', '123');
-    expect(shortOtpRes.ok).toBe(false);
-    expect(shortOtpRes.error).toBe(AUTH_CONFIG.messages.invalidOtpLength);
+    const emptyPassRes = await loginWithEmailPassword('Ajith27698@gmail.com', '');
+    expect(emptyPassRes.ok).toBe(false);
+    expect(emptyPassRes.error).toBe(AUTH_CONFIG.messages.invalidCredentials);
   });
 });

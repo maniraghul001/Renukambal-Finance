@@ -9,12 +9,6 @@ export interface AuthSession {
   loggedInAt: string;
 }
 
-export interface SendOtpResult {
-  ok: boolean;
-  normalizedEmail?: string;
-  error?: string;
-}
-
 export interface LoginResult {
   ok: boolean;
   session?: AuthSession;
@@ -27,14 +21,10 @@ export function normalizeEmailInput(emailInput: string): string {
   return emailInput.trim().toLowerCase();
 }
 
-export function sanitizeOtpDigits(otpInput: string): string {
-  return otpInput.replace(/\D/g, '').slice(0, 6);
-}
-
 /**
  * Checks whether an email address is permitted when `VITE_ADMIN_EMAIL`
  * (single email or comma-separated list) is configured.
- * If no allowlist is configured, any valid Supabase Auth user email can attempt OTP.
+ * If no allowlist is configured, any valid Supabase Auth user email can sign in.
  */
 export function isEmailAllowedByConfig(
   emailInput: string,
@@ -152,73 +142,9 @@ export async function restoreAuthSession(): Promise<AuthSession | null> {
   }
 }
 
-export async function sendEmailOtp(emailInput: string): Promise<SendOtpResult> {
-  const email = normalizeEmailInput(emailInput);
-  if (!email || !BASIC_EMAIL_REGEX.test(email)) {
-    return {
-      ok: false,
-      error: AUTH_CONFIG.messages.invalidEmail,
-    };
-  }
-
-  if (!isEmailAllowedByConfig(email)) {
-    return {
-      ok: false,
-      error: AUTH_CONFIG.messages.unauthorizedEmail,
-    };
-  }
-
-  if (!isSupabaseConfigured || !supabase) {
-    return {
-      ok: false,
-      error: AUTH_CONFIG.messages.supabaseNotConfigured,
-    };
-  }
-
-  try {
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: false,
-      },
-    });
-
-    if (error) {
-      const msgLower = error.message.toLowerCase();
-      if (msgLower.includes('signups not allowed')) {
-        return {
-          ok: false,
-          error: AUTH_CONFIG.messages.unauthorizedEmail,
-        };
-      }
-      if (
-        msgLower.includes('rate limit') ||
-        msgLower.includes('security purposes') ||
-        error.status === 429
-      ) {
-        return {
-          ok: false,
-          error: AUTH_CONFIG.messages.otpRateLimited,
-        };
-      }
-      return {
-        ok: false,
-        error: AUTH_CONFIG.messages.otpSendFailed,
-      };
-    }
-
-    return { ok: true, normalizedEmail: email };
-  } catch {
-    return {
-      ok: false,
-      error: AUTH_CONFIG.messages.otpSendFailed,
-    };
-  }
-}
-
-export async function verifyEmailOtp(
+export async function loginWithEmailPassword(
   emailInput: string,
-  otpCodeInput: string
+  passwordInput: string
 ): Promise<LoginResult> {
   const email = normalizeEmailInput(emailInput);
   if (!email || !BASIC_EMAIL_REGEX.test(email)) {
@@ -235,11 +161,10 @@ export async function verifyEmailOtp(
     };
   }
 
-  const token = sanitizeOtpDigits(otpCodeInput);
-  if (token.length !== 6) {
+  if (!passwordInput) {
     return {
       ok: false,
-      error: AUTH_CONFIG.messages.invalidOtpLength,
+      error: AUTH_CONFIG.messages.invalidCredentials,
     };
   }
 
@@ -251,16 +176,15 @@ export async function verifyEmailOtp(
   }
 
   try {
-    const { data, error } = await supabase.auth.verifyOtp({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
-      token,
-      type: 'email',
+      password: passwordInput,
     });
 
     if (error || !data.session || !data.user) {
       return {
         ok: false,
-        error: AUTH_CONFIG.messages.otpVerifyFailed,
+        error: AUTH_CONFIG.messages.invalidCredentials,
       };
     }
 
@@ -277,7 +201,7 @@ export async function verifyEmailOtp(
   } catch {
     return {
       ok: false,
-      error: AUTH_CONFIG.messages.otpVerifyFailed,
+      error: AUTH_CONFIG.messages.invalidCredentials,
     };
   }
 }
