@@ -5,6 +5,7 @@ import {
   calculateEntrySummary,
   formatINR,
   formatNumberIN,
+  getExpectedInstallmentAmount,
   getSlotCount,
 } from '../utils/calculations';
 
@@ -49,6 +50,10 @@ export function SlotQuickModal({
   onClose,
 }: SlotQuickModalProps) {
   const slotCount = getSlotCount(loan.collectionType);
+  const expectedInstallment = getExpectedInstallmentAmount(
+    loan.principalAmount,
+    loan.collectionType
+  );
   const [slotNumber, setSlotNumber] = useState(
     Math.min(slotCount, Math.max(1, initialSlotNumber))
   );
@@ -231,7 +236,7 @@ export function SlotQuickModal({
                 </button>
               </div>
             </div>
-            <div className={`grid gap-1.5 ${slotCount === 12 ? 'grid-cols-4' : 'grid-cols-5'}`}>
+            <div className="grid grid-cols-5 gap-1.5">
               {entry.slots.slice(0, slotCount).map((s) => {
                 const isSelected = s.slotNumber === slotNumber;
                 const hasAmount = s.amount !== null && s.amount > 0;
@@ -344,6 +349,18 @@ export function SlotQuickModal({
               className="w-full rounded-xl border border-[#E8DFD5] bg-white px-4 py-2.5 text-xl font-bold text-[#1F1718] tabular-nums focus:border-[#5B1424] focus:ring-2 focus:ring-[#C9972C]/30 focus:outline-none"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
+              {expectedInstallment > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAmountInput(String(expectedInstallment));
+                    setStatus('paid');
+                  }}
+                  className="rounded-lg border border-[#5B1424]/40 bg-[#FDF4F6] px-2.5 py-1 text-xs font-extrabold text-[#5B1424] tabular-nums transition hover:border-[#5B1424] hover:bg-[#FAE6EA]"
+                >
+                  1 தவணை ({formatINR(expectedInstallment)})
+                </button>
+              )}
               {PRESET_AMOUNTS.map((amt) => (
                 <button
                   key={amt}

@@ -13,12 +13,16 @@ import {
   calculateAggregateTotals,
   calculateCollectionPercent,
   calculateEntrySummary,
+  calculateLoanEndDate,
   carryForwardCycle,
   createEmptySlots,
   deriveLoanStatus,
   extractAreaTown,
   formatShortIndianDate,
+  getExpectedInstallmentAmount,
+  getLoanDurationLabel,
   getSlotCount,
+  MONTHLY_SLOT_COUNT,
   sortLedgerRows,
   syncSubsequentCycles,
 } from './calculations';
@@ -151,7 +155,7 @@ function buildFixtureDatabase(): LedgerDatabase {
         'm-1': {
           loanId: 'm-1',
           openingBalance: 100000,
-          slots: makeSlots(12, [[1, 20000, '2026-11-05']]),
+          slots: makeSlots(5, [[1, 20000, '2026-11-05']]),
         },
       },
       [currentCycleId]: {
@@ -181,7 +185,7 @@ function buildFixtureDatabase(): LedgerDatabase {
         'm-1': {
           loanId: 'm-1',
           openingBalance: 80000,
-          slots: makeSlots(12, [[1, 10000, '2026-12-04']]),
+          slots: makeSlots(5, [[1, 10000, '2026-12-04']]),
         },
       },
     },
@@ -313,9 +317,9 @@ describe('15-Slot & 12-Slot Tamil Ledger Calculations', () => {
     expect(nextEntries['w-1'].slots).toHaveLength(15);
     expect(nextEntries['w-1'].slots.every((s) => s.amount === null)).toBe(true);
 
-    // m-1 had opening 80,000 and collected 10,000 => remaining 70,000 across 12 slots
+    // m-1 had opening 80,000 and collected 10,000 => remaining 70,000 across 5 monthly slots
     expect(nextEntries['m-1'].openingBalance).toBe(70000);
-    expect(nextEntries['m-1'].slots).toHaveLength(12);
+    expect(nextEntries['m-1'].slots).toHaveLength(5);
 
     // w-3 had opening 3,000 and collected 3,000 => settled, excluded when includeSettled=false
     expect(nextEntries['w-3']).toBeUndefined();
@@ -375,13 +379,21 @@ describe('15-Slot & 12-Slot Tamil Ledger Calculations', () => {
         const summary = calculateEntrySummary(entry);
         return { loan, entry, summary, status: deriveLoanStatus(loan, summary, refDate) };
       });
-    const monthlyTotals = calculateAggregateTotals(monthlyRows, 12);
-    expect(monthlyTotals.slotTotals).toHaveLength(12);
+    const monthlyTotals = calculateAggregateTotals(monthlyRows, 5);
+    expect(monthlyTotals.slotTotals).toHaveLength(5);
     expect(monthlyTotals.totalPrincipal).toBe(100000);
     expect(monthlyTotals.totalOpening).toBe(80000);
     expect(monthlyTotals.totalCollected).toBe(10000);
     expect(monthlyTotals.totalRemaining).toBe(70000);
-    expect(getSlotCount('monthly')).toBe(12);
+    expect(MONTHLY_SLOT_COUNT).toBe(5);
+    expect(getSlotCount('monthly')).toBe(5);
+    expect(getSlotCount('weekly')).toBe(15);
+    expect(getExpectedInstallmentAmount(100000, 'monthly')).toBe(20000);
+    expect(getExpectedInstallmentAmount(30000, 'weekly')).toBe(2000);
+    expect(getLoanDurationLabel('weekly')).toBe('கால அளவு: 3 மாதங்கள் (15 வாரங்கள்)');
+    expect(getLoanDurationLabel('monthly')).toBe('கால அளவு: 5 மாதங்கள்');
+    expect(calculateLoanEndDate('2026-01-15', 'weekly')).toBe('2026-04-15');
+    expect(calculateLoanEndDate('2026-01-15', 'monthly')).toBe('2026-06-15');
   });
 });
 
@@ -425,8 +437,8 @@ describe('CSV & Branded Backup Export', () => {
     const monthlyLoans = db.loans.filter((l) => l.collectionType === 'monthly');
     const monthlyCsv = generateCycleCSV(monthlyLoans, db.entriesByCycle[cycle.id], cycle, 'monthly');
     expect(monthlyCsv).toContain('மாதாந்திர வசூல்');
-    expect(monthlyCsv).toContain('கட்டம் 12');
-    expect(monthlyCsv).not.toContain('கட்டம் 13');
+    expect(monthlyCsv).toContain('கட்டம் 5');
+    expect(monthlyCsv).not.toContain('கட்டம் 6');
     expect(monthlyCsv).toContain('M-01');
     expect(monthlyCsv).toContain('சுரேஷ் குமார்');
   });
@@ -446,7 +458,7 @@ describe('CSV & Branded Backup Export', () => {
     expect(restored!.loans).toHaveLength(db.loans.length);
     expect(restored!.activeCycleId).toBe(db.activeCycleId);
     expect(restored!.entriesByCycle[db.activeCycleId]['w-1'].slots).toHaveLength(15);
-    expect(restored!.entriesByCycle[db.activeCycleId]['m-1'].slots).toHaveLength(12);
+    expect(restored!.entriesByCycle[db.activeCycleId]['m-1'].slots).toHaveLength(5);
     expect(parseImportedDatabase('{invalid-json')).toBeNull();
   });
 

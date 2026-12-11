@@ -27,6 +27,8 @@ import {
   formatINR,
   getCollectionTypeLabel,
   getCycleDisplayTitle,
+  getExpectedInstallmentAmount,
+  getLoanDurationLabel,
   getSlotCount,
 } from '../utils/calculations';
 import { StatusBadge } from './StatusBadge';
@@ -302,11 +304,19 @@ export function BorrowerDetailDrawer({
                   <span>{formatDisplayDate(loan.endDate)}</span>
                 </dd>
               </div>
-              <div className="col-span-2 border-t border-[#E8DFD5] pt-2">
-                <dt className="text-[#655859]">ந.புள்ளி / நடப்பு பாக்கி (ஆரம்ப நிலை)</dt>
-                <dd className="mt-0.5 font-bold text-[#5B1424] tabular-nums">
-                  {formatINR(loan.initialBalance)}
-                </dd>
+              <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E8DFD5] pt-2">
+                <div>
+                  <dt className="text-[#655859]">ந.புள்ளி / நடப்பு பாக்கி (ஆரம்ப நிலை)</dt>
+                  <dd className="mt-0.5 font-bold text-[#5B1424] tabular-nums">
+                    {formatINR(loan.initialBalance)}
+                  </dd>
+                </div>
+                <div className="text-right">
+                  <dt className="text-[#655859]">{getLoanDurationLabel(loan.collectionType)}</dt>
+                  <dd className="mt-0.5 font-bold text-[#7D580C] tabular-nums">
+                    தவணை: {formatINR(getExpectedInstallmentAmount(loan.principalAmount, loan.collectionType))} ({slotCount} கட்டம்)
+                  </dd>
+                </div>
               </div>
             </dl>
           </div>

@@ -208,13 +208,13 @@ export function LedgerCardsMobile({
                     </div>
                   </div>
 
-                  {/* Quick-Tap Installment Matrix (15 Weekly / 12 Monthly) */}
+                  {/* Quick-Tap Installment Matrix (15 Weekly / 5 Monthly) */}
                   <div className="p-3">
                     <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-[#655859]">
                       <span>{slotCount} தவணைக் கட்டங்கள் (தட்டிப் பதியவும்)</span>
                       <span className="tabular-nums">{summary.paidSlotCount} / {slotCount}</span>
                     </div>
-                    <div className={`grid gap-1.5 ${slotCount === 12 ? 'grid-cols-4' : 'grid-cols-5'}`}>
+                    <div className="grid grid-cols-5 gap-1.5">
                       {entry.slots.slice(0, slotCount).map((slot) => {
                         const hasAmount = slot.amount !== null && slot.amount > 0;
                         const isMissed = slot.status === 'missed';

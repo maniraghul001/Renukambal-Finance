@@ -349,7 +349,7 @@ export function LedgerTableDesktop({
       <div className="ledger-scroll max-h-[72vh] overflow-auto">
         <table
           className={`print-ledger-table w-full ${
-            collectionType === 'monthly' ? 'min-w-[1440px]' : 'min-w-[1620px]'
+            collectionType === 'monthly' ? 'min-w-[1160px]' : 'min-w-[1620px]'
           } border-collapse text-left text-xs`}
         >
           <thead className="sticky top-0 z-25">
@@ -406,7 +406,7 @@ export function LedgerTableDesktop({
                 />
               </th>
 
-              {/* 12 or 15 Installment Slots */}
+              {/* 5 or 15 Installment Slots */}
               {Array.from({ length: slotCount }, (_, idx) => (
                 <th
                   key={idx + 1}

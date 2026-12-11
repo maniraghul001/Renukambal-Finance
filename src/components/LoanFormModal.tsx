@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Save, X } from 'lucide-react';
 import { CollectionType, LoanRecord } from '../types/ledger';
-import { getCollectionTypeLabel, getSlotCount } from '../utils/calculations';
+import {
+  calculateLoanEndDate,
+  formatINR,
+  getCollectionTypeLabel,
+  getExpectedInstallmentAmount,
+  getLoanDurationLabel,
+  getLoanDurationMonths,
+  getSlotCount,
+} from '../utils/calculations';
 
 interface LoanFormModalProps {
   existingLoan?: LoanRecord;
@@ -15,18 +23,6 @@ interface LoanFormModalProps {
   onClose: () => void;
 }
 
-function addMonthsToIso(isoDate: string, monthsToAdd: number): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
-  const base = match
-    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-    : new Date();
-  base.setMonth(base.getMonth() + monthsToAdd);
-  const y = base.getFullYear();
-  const m = String(base.getMonth() + 1).padStart(2, '0');
-  const d = String(base.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 export function LoanFormModal({
   existingLoan,
   collectionType,
@@ -36,7 +32,8 @@ export function LoanFormModal({
   onClose,
 }: LoanFormModalProps) {
   const effectiveType: CollectionType = existingLoan?.collectionType ?? collectionType;
-  const defaultMonths = effectiveType === 'monthly' ? 12 : 4;
+  const durationMonths = getLoanDurationMonths(effectiveType);
+  const durationLabel = getLoanDurationLabel(effectiveType);
   const todayIso = new Date().toISOString().slice(0, 10);
 
   const [loanNumber, setLoanNumber] = useState(
@@ -48,9 +45,9 @@ export function LoanFormModal({
   const [occupation, setOccupation] = useState(existingLoan?.occupation ?? '');
   const [startDate, setStartDate] = useState(existingLoan?.startDate ?? todayIso);
   const [endDate, setEndDate] = useState(
-    existingLoan?.endDate ?? addMonthsToIso(todayIso, defaultMonths)
+    existingLoan?.endDate ?? calculateLoanEndDate(todayIso, effectiveType)
   );
-  const [endDateManuallyEdited, setEndDateManuallyEdited] = useState(Boolean(existingLoan));
+  const [endDateManuallyEdited, setEndDateManuallyEdited] = useState(false);
   const [principalAmount, setPrincipalAmount] = useState(
     existingLoan ? String(existingLoan.principalAmount) : ''
   );
@@ -77,9 +74,14 @@ export function LoanFormModal({
   const handleStartDateChange = (val: string) => {
     setStartDate(val);
     if (!endDateManuallyEdited && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
-      setEndDate(addMonthsToIso(val, defaultMonths));
+      setEndDate(calculateLoanEndDate(val, effectiveType));
     }
   };
+
+  const expectedInstallment = getExpectedInstallmentAmount(
+    Number(principalAmount) || 0,
+    effectiveType
+  );
 
   const handlePrincipalChange = (val: string) => {
     setPrincipalAmount(val);
@@ -249,7 +251,7 @@ export function LoanFormModal({
 
             <div>
               <label className="mb-1 block text-xs font-bold text-[#1F1718]">
-                கடன் முடிவு தேதி ({effectiveType === 'monthly' ? '+12 மாதம்' : '+4 மாதம்'})
+                கடன் முடிவு தேதி (+{durationMonths} மாதம்)
               </label>
               <input
                 type="date"
@@ -260,6 +262,15 @@ export function LoanFormModal({
                 }}
                 className="w-full rounded-lg border border-[#E8DFD5] bg-white px-3 py-2 text-sm text-[#1F1718] tabular-nums focus:border-[#5B1424] focus:outline-none"
               />
+            </div>
+
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5C77D] bg-[#FFF9EB] px-3.5 py-2 text-xs font-bold text-[#5B1424]">
+              <span>{durationLabel}</span>
+              {expectedInstallment > 0 && (
+                <span className="tabular-nums text-[#7D580C]">
+                  ஒரு தவணை: {formatINR(expectedInstallment)} (÷ {getSlotCount(effectiveType)})
+                </span>
+              )}
             </div>
 
             <div>

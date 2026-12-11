@@ -13,7 +13,9 @@ export const BRAND_NAME_TAMIL = 'ரேணுகாம்பாள் பைன�
 export const BRAND_SUBTITLE_TAMIL = 'பாரம்பரிய கடன் & வசூல் பதிவேடு';
 
 export const SLOT_COUNT = 15;
-export const MONTHLY_SLOT_COUNT = 12;
+export const MONTHLY_SLOT_COUNT = 5;
+export const WEEKLY_DURATION_MONTHS = 3;
+export const MONTHLY_DURATION_MONTHS = 5;
 
 export function getSlotCount(collectionType: CollectionType = 'weekly'): number {
   return collectionType === 'monthly' ? MONTHLY_SLOT_COUNT : SLOT_COUNT;
@@ -21,6 +23,41 @@ export function getSlotCount(collectionType: CollectionType = 'weekly'): number 
 
 export function getCollectionTypeLabel(collectionType: CollectionType): string {
   return collectionType === 'monthly' ? 'மாதாந்திர வசூல்' : 'வாராந்திர வசூல்';
+}
+
+export function getLoanDurationMonths(collectionType: CollectionType = 'weekly'): number {
+  return collectionType === 'monthly' ? MONTHLY_DURATION_MONTHS : WEEKLY_DURATION_MONTHS;
+}
+
+export function getLoanDurationLabel(collectionType: CollectionType = 'weekly'): string {
+  return collectionType === 'monthly'
+    ? 'கால அளவு: 5 மாதங்கள்'
+    : 'கால அளவு: 3 மாதங்கள் (15 வாரங்கள்)';
+}
+
+export function getExpectedInstallmentAmount(
+  principalAmount: number,
+  collectionType: CollectionType = 'weekly'
+): number {
+  const safePrincipal = Math.max(0, Number(principalAmount) || 0);
+  const slotCount = getSlotCount(collectionType);
+  return slotCount > 0 ? Math.round(safePrincipal / slotCount) : 0;
+}
+
+export function calculateLoanEndDate(
+  startDateIso: string,
+  collectionType: CollectionType = 'weekly'
+): string {
+  const monthsToAdd = getLoanDurationMonths(collectionType);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDateIso);
+  const base = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date();
+  base.setMonth(base.getMonth() + monthsToAdd);
+  const y = base.getFullYear();
+  const m = String(base.getMonth() + 1).padStart(2, '0');
+  const d = String(base.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 export const TAMIL_DAYS = [

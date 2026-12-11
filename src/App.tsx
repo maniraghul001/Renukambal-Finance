@@ -954,7 +954,7 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
           <div className="hidden items-center gap-2 pr-2 text-xs font-semibold text-[#655859] md:flex">
             <span>
               {collectionType === 'monthly'
-                ? '12 மாத தவணைப் பதிவேடு (ML)'
+                ? '5 மாத தவணைப் பதிவேடு (ML)'
                 : '15 வார தவணைப் பதிவேடு (KL)'}
             </span>
           </div>
