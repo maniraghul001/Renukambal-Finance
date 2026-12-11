@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import {
   Briefcase,
   Calendar,
@@ -12,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import {
   CollectionCycle,
   CycleLedgerEntry,
@@ -122,30 +122,30 @@ export function BorrowerDetailDrawer({
       role="dialog"
       aria-modal="true"
       aria-label={`${loan.borrowerName} விவரம்`}
-      className="fixed inset-0 z-50 flex items-end justify-end bg-[#1F1718]/45 backdrop-blur-[2px] sm:items-stretch"
+      className="fixed inset-0 z-50 flex items-end justify-end bg-black/65 backdrop-blur-xs sm:items-stretch"
       onClick={onClose}
     >
       <div
-        className="animate-drawer-up sm:animate-drawer-right flex h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#E8DFD5] bg-[#FAF7F2] shadow-2xl sm:h-full sm:max-w-lg sm:rounded-none sm:border-t-0 sm:border-l"
+        className="animate-drawer-up sm:animate-drawer-right flex h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#D4A359]/40 bg-[#421518] text-[#FAF3E8] shadow-2xl sm:h-full sm:max-w-lg sm:rounded-none sm:border-t-0 sm:border-l"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-[#E8DFD5] bg-[#F4ECE0] px-5 py-4">
+        <div className="flex items-start justify-between border-b border-[#D4A359]/25 bg-[#361013] px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded bg-[#5B1424] px-2 py-0.5 text-xs font-bold text-white tabular-nums">
+              <span className="rounded bg-[#D4A359] px-2 py-0.5 text-xs font-extrabold text-[#2B0C0E] tabular-nums">
                 {loan.loanNumber}
               </span>
-              <span className="rounded border border-[#E5C77D] bg-[#FFF9EB] px-2 py-0.5 text-[11px] font-bold text-[#5B1424]">
+              <span className="rounded border border-[#D4A359]/40 bg-[#2B0C0E] px-2 py-0.5 text-[11px] font-bold text-[#F3D59B]">
                 {getCollectionTypeLabel(loan.collectionType)}
               </span>
-              <StatusBadge status={status} />
+              <StatusBadge status={status} compact />
             </div>
-            <h2 className="mt-1.5 text-xl font-extrabold text-[#1F1718]">
+            <h2 className="mt-1.5 text-xl font-extrabold text-[#FAF3E8]">
               {loan.borrowerName}
             </h2>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-[#655859]">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#C9972C]" />
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-[#D8C3B0]">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#D4A359]" />
               <span>{loan.areaStreet}</span>
             </p>
           </div>
@@ -153,26 +153,26 @@ export function BorrowerDetailDrawer({
             type="button"
             onClick={onClose}
             aria-label="மூடு"
-            className="rounded-lg p-1.5 text-[#655859] transition hover:bg-white hover:text-[#5B1424]"
+            className="rounded-lg p-1.5 text-[#D8C3B0] transition hover:bg-[#4E191D] hover:text-[#F3D59B]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          {/* Quick Contact Actions: Call & WhatsApp Tamil Reminder */}
+        <div className="ledger-scroll flex-1 overflow-y-auto p-5 space-y-4">
+          {/* Quick Contact Actions */}
           <div className="flex flex-wrap gap-2">
             {loan.phone ? (
               <a
                 href={`tel:${loan.phone.replace(/\s+/g, '')}`}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#E8DFD5] bg-white px-3.5 py-2.5 text-xs font-bold text-[#1F1718] shadow-2xs transition hover:border-[#C9972C] tabular-nums"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#D4A359]/30 bg-[#2B0C0E]/80 px-3.5 py-2.5 text-xs font-bold text-[#FAF3E8] transition hover:border-[#D4A359] tabular-nums"
               >
-                <Phone className="h-4 w-4 text-[#5B1424]" />
+                <Phone className="h-4 w-4 text-[#D4A359]" />
                 <span>{loan.phone}</span>
               </a>
             ) : (
-              <div className="inline-flex flex-1 items-center justify-center rounded-xl border border-[#E8DFD5] bg-white/70 px-3.5 py-2.5 text-xs text-[#655859]">
+              <div className="inline-flex flex-1 items-center justify-center rounded-xl border border-[#D4A359]/20 bg-[#2B0C0E]/50 px-3.5 py-2.5 text-xs text-[#CBB299]">
                 செல் எண் இல்லை
               </div>
             )}
@@ -182,9 +182,9 @@ export function BorrowerDetailDrawer({
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#E5C77D] bg-[#FFF9EB] px-3.5 py-2.5 text-xs font-bold text-[#5B1424] shadow-2xs transition hover:bg-[#FCEFC7]"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#D4A359]/45 bg-[#D4A359]/15 px-3.5 py-2.5 text-xs font-bold text-[#F3D59B] transition hover:bg-[#D4A359]/25"
               >
-                <MessageCircle className="h-4 w-4 text-[#C9972C]" />
+                <MessageCircle className="h-4 w-4 text-[#F3D59B]" />
                 <span>WhatsApp நினைவூட்டல்</span>
               </a>
             )}
@@ -193,16 +193,16 @@ export function BorrowerDetailDrawer({
               type="button"
               onClick={handleCopyReminder}
               title="தமிழ் நினைவூட்டல் செய்தியை நகலெடு"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E8DFD5] bg-white px-3 py-2.5 text-xs font-bold text-[#1F1718] shadow-2xs transition hover:border-[#C9972C]"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D4A359]/30 bg-[#2B0C0E]/80 px-3 py-2.5 text-xs font-bold text-[#FAF3E8] transition hover:border-[#D4A359]"
             >
               {copiedReminder ? (
                 <>
-                  <Check className="h-3.5 w-3.5 text-[#C9972C]" />
-                  <span className="text-[#7D580C]">நகலெடுக்கப்பட்டது</span>
+                  <Check className="h-3.5 w-3.5 text-[#4ADE80]" />
+                  <span className="text-[#4ADE80]">நகலெடுக்கப்பட்டது</span>
                 </>
               ) : (
                 <>
-                  <Copy className="h-3.5 w-3.5 text-[#655859]" />
+                  <Copy className="h-3.5 w-3.5 text-[#D4A359]" />
                   <span>செய்தி நகலெடு</span>
                 </>
               )}
@@ -210,38 +210,38 @@ export function BorrowerDetailDrawer({
           </div>
 
           {/* Active Cycle Balance Card */}
-          <div className="rounded-xl border border-[#E8DFD5] bg-white p-4 shadow-2xs">
+          <div className="rounded-xl border border-[#D4A359]/30 bg-[#2B0C0E]/75 p-4">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-[#5B1424]">
+              <span className="font-bold text-[#F3D59B]">
                 நடப்பு சுழற்சி: {cycleTitle}
               </span>
-              <span className="font-bold text-[#7D580C] tabular-nums">
+              <span className="font-bold text-[#4ADE80] tabular-nums">
                 {progressPercent}% வசூல்
               </span>
             </div>
 
-            <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-lg border border-[#E8DFD5] bg-[#FAF7F2] p-2.5 text-center">
+            <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-lg border border-[#D4A359]/20 bg-[#361013] p-2.5 text-center">
               <div>
-                <div className="text-[11px] font-semibold text-[#655859]">முன்பாக்கி</div>
-                <div className="text-sm font-bold text-[#1F1718] tabular-nums">
+                <div className="text-[11px] font-semibold text-[#D8C3B0]">முன்பாக்கி</div>
+                <div className="text-sm font-bold text-[#FAF3E8] tabular-nums">
                   {formatINR(activeSummary.openingBalance)}
                 </div>
               </div>
-              <div className="border-x border-[#E8DFD5]">
-                <div className="text-[11px] font-semibold text-[#7D580C]">வரவு</div>
-                <div className="text-sm font-bold text-[#7D580C] tabular-nums">
+              <div className="border-x border-[#D4A359]/20">
+                <div className="text-[11px] font-semibold text-[#4ADE80]">வரவு</div>
+                <div className="text-sm font-bold text-[#4ADE80] tabular-nums">
                   {formatINR(activeSummary.totalCollected)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-semibold text-[#5B1424]">
+                <div className="text-[11px] font-semibold text-[#F3D59B]">
                   {activeSummary.isOverpaid ? 'அதிக வரவு' : 'பாக்கி'}
                 </div>
                 <div
                   className={`text-sm font-extrabold tabular-nums ${
                     activeSummary.remainingBalance === 0
-                      ? 'text-[#7D580C]'
-                      : 'text-[#5B1424]'
+                      ? 'text-[#4ADE80]'
+                      : 'text-[#F3D59B]'
                   }`}
                 >
                   {activeSummary.isOverpaid
@@ -251,9 +251,9 @@ export function BorrowerDetailDrawer({
               </div>
             </div>
 
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#F4EBD3]">
+            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#421518]">
               <div
-                className="h-full rounded-full bg-[#C9972C] transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-[#D4A359] to-[#F3D59B] transition-all duration-300"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -264,56 +264,56 @@ export function BorrowerDetailDrawer({
                 onClose();
                 onOpenSlot(loan.id, nextPendingSlot);
               }}
-              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#5B1424] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#430E1A]"
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[#D4A359] to-[#F3D59B] px-3.5 py-2 text-xs font-extrabold text-[#2B0C0E] transition hover:brightness-105"
             >
-              <PlusCircle className="h-4 w-4 text-[#E5C77D]" />
+              <PlusCircle className="h-4 w-4" />
               <span>கட்டம் {nextPendingSlot}-இல் வரவு பதியவும்</span>
             </button>
           </div>
 
           {/* Loan Metadata Grid */}
-          <div className="rounded-xl border border-[#E8DFD5] bg-white p-4 shadow-2xs">
-            <h3 className="mb-3 text-xs font-bold tracking-wide text-[#655859]">
+          <div className="rounded-xl border border-[#D4A359]/25 bg-[#2B0C0E]/75 p-4">
+            <h3 className="mb-3 text-xs font-bold tracking-wide text-[#F3D59B]">
               கடன் &amp; வாடிக்கையாளர் விவரங்கள்
             </h3>
             <dl className="grid grid-cols-2 gap-3 text-xs">
               <div>
-                <dt className="text-[#655859]">தொழில் - வேலை</dt>
-                <dd className="mt-0.5 flex items-center gap-1.5 font-bold text-[#1F1718]">
-                  <Briefcase className="h-3.5 w-3.5 text-[#C9972C]" />
-                  <span>{loan.occupation}</span>
+                <dt className="text-[#CBB299]">தொழில் - வேலை</dt>
+                <dd className="mt-0.5 flex items-center gap-1.5 font-bold text-[#FAF3E8]">
+                  <Briefcase className="h-3.5 w-3.5 text-[#D4A359]" />
+                  <span>{loan.occupation || '—'}</span>
                 </dd>
               </div>
               <div>
-                <dt className="text-[#655859]">கடன் தொகை</dt>
-                <dd className="mt-0.5 font-bold text-[#1F1718] tabular-nums">
+                <dt className="text-[#CBB299]">கடன் தொகை</dt>
+                <dd className="mt-0.5 font-bold text-[#FAF3E8] tabular-nums">
                   {formatINR(loan.principalAmount)}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#655859]">கடன் பெற்ற தேதி</dt>
-                <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-[#1F1718] tabular-nums">
-                  <Calendar className="h-3.5 w-3.5 text-[#C9972C]" />
+                <dt className="text-[#CBB299]">கடன் பெற்ற தேதி</dt>
+                <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-[#FAF3E8] tabular-nums">
+                  <Calendar className="h-3.5 w-3.5 text-[#D4A359]" />
                   <span>{formatDisplayDate(loan.startDate)}</span>
                 </dd>
               </div>
               <div>
-                <dt className="text-[#655859]">கடன் முடிவு தேதி</dt>
-                <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-[#1F1718] tabular-nums">
-                  <Calendar className="h-3.5 w-3.5 text-[#5B1424]" />
+                <dt className="text-[#CBB299]">கடன் முடிவு தேதி</dt>
+                <dd className="mt-0.5 flex items-center gap-1.5 font-semibold text-[#FAF3E8] tabular-nums">
+                  <Calendar className="h-3.5 w-3.5 text-[#F3D59B]" />
                   <span>{formatDisplayDate(loan.endDate)}</span>
                 </dd>
               </div>
-              <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E8DFD5] pt-2">
+              <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#D4A359]/20 pt-2">
                 <div>
-                  <dt className="text-[#655859]">ந.புள்ளி / நடப்பு பாக்கி (ஆரம்ப நிலை)</dt>
-                  <dd className="mt-0.5 font-bold text-[#5B1424] tabular-nums">
+                  <dt className="text-[#CBB299]">ந.புள்ளி / நடப்பு பாக்கி (ஆரம்ப நிலை)</dt>
+                  <dd className="mt-0.5 font-bold text-[#F3D59B] tabular-nums">
                     {formatINR(loan.initialBalance)}
                   </dd>
                 </div>
                 <div className="text-right">
-                  <dt className="text-[#655859]">{getLoanDurationLabel(loan.collectionType)}</dt>
-                  <dd className="mt-0.5 font-bold text-[#7D580C] tabular-nums">
+                  <dt className="text-[#D8C3B0]">{getLoanDurationLabel(loan.collectionType)}</dt>
+                  <dd className="mt-0.5 font-bold text-[#4ADE80] tabular-nums">
                     தவணை: {formatINR(getExpectedInstallmentAmount(loan.principalAmount, loan.collectionType))} ({slotCount} கட்டம்)
                   </dd>
                 </div>
@@ -322,8 +322,8 @@ export function BorrowerDetailDrawer({
           </div>
 
           {/* Cycle History */}
-          <div className="rounded-xl border border-[#E8DFD5] bg-white p-4 shadow-2xs">
-            <h3 className="mb-3 text-xs font-bold tracking-wide text-[#655859]">
+          <div className="rounded-xl border border-[#D4A359]/25 bg-[#2B0C0E]/75 p-4">
+            <h3 className="mb-3 text-xs font-bold tracking-wide text-[#F3D59B]">
               சுழற்சி வாரியான வசூல் வரலாறு ({historyRows.length})
             </h3>
             <div className="space-y-2">
@@ -339,28 +339,28 @@ export function BorrowerDetailDrawer({
                     }}
                     className={`w-full rounded-lg border p-3 text-left transition ${
                       isCurrent
-                        ? 'border-[#5B1424] bg-[#FDF4F6]'
-                        : 'border-[#E8DFD5] bg-[#FAF7F2] hover:border-[#C9972C] hover:bg-white'
+                        ? 'border-[#F3D59B] bg-[#4E191D]'
+                        : 'border-[#D4A359]/25 bg-[#361013] hover:border-[#D4A359]'
                     }`}
                   >
                     <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-[#1F1718]">
+                      <span className="text-[#FAF3E8]">
                         {loan.collectionType === 'monthly'
                           ? `${cycle.maatham} ${cycle.varudam}`
                           : getCycleDisplayTitle(cycle)}
                       </span>
-                      <span className="text-[11px] text-[#5B1424] tabular-nums">
+                      <span className="text-[11px] text-[#F3D59B] tabular-nums">
                         {summary.paidSlotCount}/{slotCount} தவணைகள்
                       </span>
                     </div>
                     <div className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums">
-                      <span className="text-[#655859]">
+                      <span className="text-[#D8C3B0]">
                         முன்பாக்கி: {formatINR(summary.openingBalance)}
                       </span>
-                      <span className="font-bold text-[#7D580C]">
+                      <span className="font-bold text-[#4ADE80]">
                         வரவு: {formatINR(summary.totalCollected)}
                       </span>
-                      <span className="font-bold text-[#5B1424]">
+                      <span className="font-bold text-[#F3D59B]">
                         பாக்கி: {formatINR(summary.remainingBalance)}
                       </span>
                     </div>
@@ -372,14 +372,14 @@ export function BorrowerDetailDrawer({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between gap-2 border-t border-[#E8DFD5] bg-white px-5 py-3.5">
+        <div className="flex items-center justify-between gap-2 border-t border-[#D4A359]/25 bg-[#361013] px-5 py-3.5">
           <button
             type="button"
             onClick={() => {
               onClose();
               onDeleteLoan(loan);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DFAAB6] bg-[#FDF4F6] px-3 py-2 text-xs font-bold text-[#5B1424] transition hover:bg-[#FAE6EA]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/15 px-3 py-2 text-xs font-bold text-[#FCA5A5] transition hover:bg-[#EF4444]/25"
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>கடன் நீக்கு</span>
@@ -391,9 +391,9 @@ export function BorrowerDetailDrawer({
               onClose();
               onEditLoan(loan);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5C77D] bg-[#FFF9EB] px-4 py-2 text-xs font-bold text-[#5B1424] transition hover:bg-[#FCEFC7]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4A359]/50 bg-[#2B0C0E] px-4 py-2 text-xs font-bold text-[#F3D59B] transition hover:border-[#F3D59B]"
           >
-            <Edit2 className="h-3.5 w-3.5 text-[#C9972C]" />
+            <Edit2 className="h-3.5 w-3.5 text-[#D4A359]" />
             <span>விவரம் திருத்து</span>
           </button>
         </div>
