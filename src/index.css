@@ -106,6 +106,61 @@ select option {
   }
 }
 
+@keyframes splashLogoReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes splashShimmerPass {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(160%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes splashProgressFill {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.animate-splash-logo {
+  animation: splashLogoReveal 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-splash-shimmer {
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(243, 213, 155, 0.48) 50%,
+    transparent 80%
+  );
+  animation: splashShimmerPass 1300ms cubic-bezier(0.4, 0, 0.2, 1) 450ms both;
+}
+
+.animate-splash-progress {
+  animation: splashProgressFill 2050ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .animate-drawer-right {
   animation: drawerSlideRight 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }

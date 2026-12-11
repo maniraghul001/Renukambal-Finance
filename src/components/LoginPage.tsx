@@ -57,11 +57,11 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
         <div className="royal-card overflow-hidden rounded-2xl">
           {/* Royal Maroon & Gold Emblem Header */}
           <div className="border-b border-[#D4A359]/25 bg-[#361013]/90 px-6 py-7 text-center">
-            <div className="mx-auto flex h-18 w-18 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#D4A359] bg-[#2B0C0E] shadow-[0_0_24px_rgba(212,163,89,0.28)]">
+            <div className="mx-auto flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border border-[#D4A359]/65 bg-[#2B0C0E] shadow-[0_0_28px_rgba(212,163,89,0.28)]">
               <img
                 src="/logo.png"
                 alt={BRAND_NAME_TAMIL}
-                className="h-full w-full object-contain"
+                className="h-full w-full object-cover"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                   const fallback = e.currentTarget

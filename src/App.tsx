@@ -74,6 +74,7 @@ import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { SidebarNav } from './components/SidebarNav';
 import { SlotQuickModal } from './components/SlotQuickModal';
+import { SplashScreen } from './components/SplashScreen';
 import { SummaryCards } from './components/SummaryCards';
 import { TransactionsView } from './components/TransactionsView';
 import { isSupabaseConfigured, supabase } from './lib/supabaseClient';
@@ -112,6 +113,21 @@ export function App() {
   const [authChecking, setAuthChecking] = useState<boolean>(
     () => isSupabaseConfigured
   );
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [splashFading, setSplashFading] = useState<boolean>(false);
+
+  useEffect(() => {
+    const fadeTimer = window.setTimeout(() => {
+      setSplashFading(true);
+    }, 1950);
+    const hideTimer = window.setTimeout(() => {
+      setShowSplash(false);
+    }, 2250);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -147,25 +163,24 @@ export function App() {
     setAuthSession(null);
   };
 
-  if (authChecking && !authSession) {
-    return (
-      <div className="royal-canvas flex min-h-screen items-center justify-center px-4 text-sm font-bold text-[#F3D59B]">
-        சரிபார்க்கப்படுகிறது...
-      </div>
-    );
-  }
-
-  if (!authSession) {
-    return <LoginPage onLoginSuccess={(session) => setAuthSession(session)} />;
-  }
-
   return (
-    <LedgerDashboard
-      authSession={authSession}
-      onLogout={() => {
-        void handleLogout();
-      }}
-    />
+    <>
+      {authChecking && !authSession ? (
+        <div className="royal-canvas min-h-screen" />
+      ) : !authSession ? (
+        <LoginPage onLoginSuccess={(session) => setAuthSession(session)} />
+      ) : (
+        <LedgerDashboard
+          authSession={authSession}
+          onLogout={() => {
+            void handleLogout();
+          }}
+        />
+      )}
+      {showSplash && (
+        <SplashScreen isFadingOut={splashFading && !authChecking} />
+      )}
+    </>
   );
 }
 
@@ -700,11 +715,11 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               {/* Brand Emblem on Mobile + Page Title */}
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#D4A359] bg-[#2B0C0E] md:hidden">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#D4A359]/65 bg-[#2B0C0E] shadow-[0_0_14px_rgba(212,163,89,0.22)] md:hidden">
                   <img
                     src="/logo.png"
                     alt={BRAND_NAME_TAMIL}
-                    className="h-full w-full object-contain"
+                    className="h-full w-full object-cover"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
                       const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;

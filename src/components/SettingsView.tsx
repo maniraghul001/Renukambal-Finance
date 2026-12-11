@@ -52,7 +52,7 @@ export function SettingsView({
           <img
             src="/logo.png"
             alt={BRAND_NAME_TAMIL}
-            className="h-14 w-14 rounded-xl border-2 border-[#D4A359] bg-[#2B0C0E] object-contain shadow-[0_0_16px_rgba(212,163,89,0.22)]"
+            className="h-14 w-14 rounded-xl border border-[#D4A359]/65 bg-[#2B0C0E] object-cover shadow-[0_0_18px_rgba(212,163,89,0.25)]"
           />
           <div>
             <h2 className="text-base font-extrabold text-[#F3D59B]">
