@@ -96,7 +96,7 @@ export function SidebarNav({
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#D4A359]/65 bg-[#2B0C0E] shadow-[0_0_18px_rgba(212,163,89,0.25)]">
             <img
-              src="/logo.png"
+              src="/crest-icon.png"
               alt={BRAND_NAME_TAMIL}
               className="h-full w-full object-cover"
               onError={(e) => {

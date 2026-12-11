@@ -1,0 +1,27 @@
+{
+  "name": "ரேணுகாம்பாள் பைனான்ஸ் - கடன் & வசூல் கணக்கு",
+  "short_name": "ரேணுகாம்பாள்",
+  "description": "பாரம்பரிய கடன் & வசூல் பதிவேடு — ஆஃப்லைன் & மேகக்கணி நிதி மேலாண்மை செயலி",
+  "lang": "ta",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2B0C0E",
+  "theme_color": "#2B0C0E",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/crest-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

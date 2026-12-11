@@ -1,8 +1,11 @@
-const CACHE_NAME = 'renukambal-ledger-v1';
+const CACHE_NAME = 'renukambal-ledger-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/manifest.json',
+  '/favicon.ico',
+  '/crest-icon.png',
   '/logo.png',
   '/icon-192.png',
 ];

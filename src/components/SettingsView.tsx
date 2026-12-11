@@ -50,7 +50,7 @@ export function SettingsView({
       <div className="royal-card rounded-2xl p-5">
         <div className="flex items-center gap-3.5">
           <img
-            src="/logo.png"
+            src="/crest-icon.png"
             alt={BRAND_NAME_TAMIL}
             className="h-14 w-14 rounded-xl border border-[#D4A359]/65 bg-[#2B0C0E] object-cover shadow-[0_0_18px_rgba(212,163,89,0.25)]"
           />

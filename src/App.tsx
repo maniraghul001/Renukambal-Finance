@@ -119,10 +119,10 @@ export function App() {
   useEffect(() => {
     const fadeTimer = window.setTimeout(() => {
       setSplashFading(true);
-    }, 1950);
+    }, 2100);
     const hideTimer = window.setTimeout(() => {
       setShowSplash(false);
-    }, 2250);
+    }, 2400);
     return () => {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(hideTimer);
@@ -717,7 +717,7 @@ function LedgerDashboard({ authSession, onLogout }: LedgerDashboardProps) {
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#D4A359]/65 bg-[#2B0C0E] shadow-[0_0_14px_rgba(212,163,89,0.22)] md:hidden">
                   <img
-                    src="/logo.png"
+                    src="/crest-icon.png"
                     alt={BRAND_NAME_TAMIL}
                     className="h-full w-full object-cover"
                     onError={(e) => {

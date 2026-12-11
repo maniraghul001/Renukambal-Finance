@@ -59,7 +59,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
           <div className="border-b border-[#D4A359]/25 bg-[#361013]/90 px-6 py-7 text-center">
             <div className="mx-auto flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border border-[#D4A359]/65 bg-[#2B0C0E] shadow-[0_0_28px_rgba(212,163,89,0.28)]">
               <img
-                src="/logo.png"
+                src="/crest-icon.png"
                 alt={BRAND_NAME_TAMIL}
                 className="h-full w-full object-cover"
                 onError={(e) => {

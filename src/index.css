@@ -106,6 +106,7 @@ select option {
   }
 }
 
+/* 3-Stage Luxury Pre-Login Splash Animations */
 @keyframes splashLogoReveal {
   0% {
     opacity: 0;
@@ -119,18 +120,33 @@ select option {
 
 @keyframes splashShimmerPass {
   0% {
-    transform: translateX(-140%) skewX(-20deg);
+    transform: translateX(-145%) skewX(-20deg);
     opacity: 0;
   }
-  20% {
-    opacity: 0.9;
+  18% {
+    opacity: 1;
   }
-  80% {
-    opacity: 0.9;
+  82% {
+    opacity: 1;
   }
   100% {
-    transform: translateX(160%) skewX(-20deg);
+    transform: translateX(165%) skewX(-20deg);
     opacity: 0;
+  }
+}
+
+@keyframes splashHaloPulse {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0.3;
+    transform: scale(1);
   }
 }
 
@@ -143,22 +159,44 @@ select option {
   }
 }
 
+@keyframes splashParticleDrift {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.8);
+  }
+  35% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.15);
+  }
+}
+
 .animate-splash-logo {
-  animation: splashLogoReveal 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: splashLogoReveal 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-splash-shimmer {
   background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(243, 213, 155, 0.48) 50%,
-    transparent 80%
+    120deg,
+    transparent 30%,
+    rgba(243, 213, 155, 0.35) 50%,
+    transparent 70%
   );
-  animation: splashShimmerPass 1300ms cubic-bezier(0.4, 0, 0.2, 1) 450ms both;
+  animation: splashShimmerPass 1000ms cubic-bezier(0.4, 0, 0.2, 1) 800ms both;
+}
+
+.animate-splash-halo {
+  animation: splashHaloPulse 1000ms ease-in-out 800ms both;
 }
 
 .animate-splash-progress {
-  animation: splashProgressFill 2050ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: splashProgressFill 600ms cubic-bezier(0.22, 1, 0.36, 1) 1750ms both;
+}
+
+.animate-splash-particle {
+  animation: splashParticleDrift 2400ms ease-out infinite;
 }
 
 .animate-drawer-right {
