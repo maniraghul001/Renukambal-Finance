@@ -215,7 +215,7 @@ describe('Clean Empty Database & Zero-Fallback State', () => {
   });
 });
 
-describe('15-Slot & 12-Slot Tamil Ledger Calculations', () => {
+describe('15-Slot & 5-Slot Tamil Ledger Calculations', () => {
   it('computes முன்பாக்கி, வரவு, and பாக்கி accurately across 15 slots', () => {
     const slots = createEmptySlots();
     slots[0] = { slotNumber: 1, amount: 2500, status: 'paid' };

@@ -5,7 +5,7 @@ export type LoanStatusKey = 'active' | 'due_soon' | 'overdue' | 'settled' | 'ove
 export type CollectionType = 'weekly' | 'monthly';
 
 export interface CollectionSlot {
-  slotNumber: number; // 1 to 15 (weekly) or 1 to 12 (monthly)
+  slotNumber: number; // 1 to 15 (weekly) or 1 to 5 (monthly)
   amount: number | null;
   date?: string; // ISO YYYY-MM-DD
   note?: string;
